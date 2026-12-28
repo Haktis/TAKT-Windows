@@ -70,6 +70,8 @@ try {
         & .\TAKT-check.exe '-test.run' '^Test(WindowsBundle|Portable.*|RouteFallbackAndHistory|AccountAndChallengePinning|AutoFetchAndOfflinePin|SeparateDownloadTicket)$' '-test.v' '-test.timeout' 100s
         if ($LASTEXITCODE -ne 0) { throw 'Playback or routing test failed' }
     }
+    & "$folder\runtime\sampler\python.exe" -I -B "$PSScriptRoot\peer_check.py" $folder
+    if ($LASTEXITCODE -ne 0) { throw 'Loopback peer test failed' }
     $fresh = Start-Desktop
     if (!$fresh.portable -or !$fresh.setup) { throw 'Expected initial network setup' }
     $page = Invoke-WebRequest "$base/" -NoProxy -TimeoutSec 5

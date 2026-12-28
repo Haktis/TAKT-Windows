@@ -100,6 +100,11 @@ def bundle(cache, stage):
             with zipfile.ZipFile(path) as src:
                 if name.startswith(("Jackett.", "python-", "libtorrent-")):
                     src.extractall(runtime if name.startswith("Jackett.") else sampler)
+                elif name.startswith("VulkanRT-"):
+                    # mpv imports the loader even on the Direct3D path.
+                    prefix = path.stem + "/"
+                    (media / "vulkan-1.dll").write_bytes(src.read(prefix + "x64/vulkan-1.dll"))
+                    (licenses / "VulkanRT.txt").write_bytes(src.read(prefix + "VulkanRT-License.txt"))
                 elif name.startswith("msvc_"):
                     for entry in src.namelist():
                         if entry.endswith(".data/data/msvcp140.dll"):
@@ -118,7 +123,7 @@ def bundle(cache, stage):
                     if entry.name.partition("/")[2] in ("LICENSE", "Copyright", "LICENSE.GPL", "LICENSE.LGPL"):
                         (licenses / (name.split("-")[0]+"-"+Path(entry.name).name)).write_bytes(src.extractfile(entry).read())
     for name in ["Jackett/JackettConsole.exe","media/mpv.exe","media/ffmpeg.exe","media/ffprobe.exe",
-                 "sampler/msvcp140.dll","sampler/python.exe"]:
+                 "sampler/msvcp140.dll","sampler/python.exe","media/vulkan-1.dll"]:
         if not (runtime / name).is_file():
             raise FileNotFoundError(name)
 

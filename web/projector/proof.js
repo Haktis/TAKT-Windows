@@ -53,13 +53,6 @@ function makeProof() {
     c.stroke();
   }
   const bump = (x) => Math.exp(-x * x);
-  function pulse(x) {
-    if (x >= -24 && x < -13) return (-7 * (x + 24)) / 11;
-    if (x >= -13 && x < 0) return 62 + (69 * x) / 13;
-    if (x >= 0 && x < 10) return 62 - (83 * x) / 10;
-    if (x >= 10 && x < 21) return (-21 * (21 - x)) / 11;
-    return 7 * bump((x + 49) / 12) + 10 * bump((x - 42) / 14);
-  }
   // Use the same oblique reflection on each engraved part as in the shader.
   // Canvas gradients apply to the individual strokes, never to the full view.
   function lightAt(lights, x, y) {
@@ -152,21 +145,30 @@ function makeProof() {
     c.translate(0, 477);
     c.rotate(f.side);
     c.translate(0, -477);
-    for (const i of [9, 24, -14, -44, -51]) arc(r + i, cy, os?.Border || '#632329', 0.85);
     const sideDoor = f.bench ? 0 : f.door;
-    teeth(
-      r,
-      cy,
-      peak * (1 - sideDoor) - (f.cal || 0) * sideDoor,
-      r * 0.00436332313 * (1 - sideDoor) + 6.1 * sideDoor,
-      -18,
-      -24,
-      os?.Rail || '#9b3b40',
-      0.95
-    );
-    varnish(f.lights, 116);
-    teeth(r, cy, -pos * step * 0.21, 4.4, 11, 10, os?.Border || '#64272d', 1);
-    varnish(f.lights, 142);
+    const offset = peak * (1 - sideDoor) - (f.cal || 0) * sideDoor;
+    if (g.minimal) {
+      c.beginPath();
+      c.lineWidth = 1.1;
+      c.strokeStyle = os?.Rail || '#743037';
+      for (let x = mod(offset, 9) - 9 * Math.ceil(w / 9); x < w; x += 9) radial(r, cy, x, -14, -20);
+      c.stroke();
+    } else {
+      for (const i of [9, 24, -14, -44, -51]) arc(r + i, cy, os?.Border || '#632329', 0.85);
+      teeth(
+        r,
+        cy,
+        offset,
+        r * 0.00436332313 * (1 - sideDoor) + 6.1 * sideDoor,
+        -18,
+        -24,
+        os?.Rail || '#9b3b40',
+        0.95
+      );
+      varnish(f.lights, 116);
+      teeth(r, cy, -pos * step * 0.21, 4.4, 11, 10, os?.Border || '#64272d', 1);
+      varnish(f.lights, 142);
+    }
     const now = preferred.matches ? 0 : time;
     function ribs() {
       if (f.open <= 0.001) return;
@@ -188,7 +190,8 @@ function makeProof() {
       c.restore();
     }
     if (!os) ribs();
-    for (let j = -3; j <= 3; j++) {
+    const echoes = g.minimal ? 1 : 3;
+    for (let j = -echoes; j <= echoes; j++) {
       c.beginPath();
       for (let fwd = -Math.ceil(w * 0.72); fwd <= w * 0.72; fwd += 1.3) {
         const dist = fwd - peak - 2.9 * j;
@@ -248,21 +251,23 @@ function makeProof() {
     c.beginPath();
     c.arc(0, c2, r2 + fh * 0.5 + 22, 0, 2 * pi);
     c.fill();
-    c.beginPath();
-    c.strokeStyle = os?.Rail || '#76363a';
-    c.lineWidth = 0.92;
-    for (let i = 0; i < films[active()].duration / 30; i++)
-      radial(
-        r2,
-        c2,
-        i * 5 - f.clock * 10,
-        -fh * 0.5 - 30,
-        -fh * 0.5 - 30 - (i % 10 === 0 ? 22 : i % 5 === 0 ? 12 : 5)
-      );
-    c.stroke();
-    varnish(f.lights, mid - fh / 2 - 40);
-    for (const i of [-24, -21, 20, 24, 57])
-      arc(r2 + sign(i) * fh * 0.5 + i, c2, os?.Rail || '#733634', 0.78);
+    if (!g.minimal) {
+      c.beginPath();
+      c.strokeStyle = os?.Rail || '#76363a';
+      c.lineWidth = 0.92;
+      for (let i = 0; i < films[active()].duration / 30; i++)
+        radial(
+          r2,
+          c2,
+          i * 5 - f.clock * 10,
+          -fh * 0.5 - 30,
+          -fh * 0.5 - 30 - (i % 10 === 0 ? 22 : i % 5 === 0 ? 12 : 5)
+        );
+      c.stroke();
+      varnish(f.lights, mid - fh / 2 - 40);
+      for (const i of [-24, -21, 20, 24, 57])
+        arc(r2 + sign(i) * fh * 0.5 + i, c2, os?.Rail || '#733634', 0.78);
+    }
     for (let i = Math.round(pos) - 4; i <= Math.round(pos) + 4; i++) {
       const off = i - pos - f.door * 2.85;
       c.save();
@@ -271,7 +276,7 @@ function makeProof() {
       c.translate(0, -r2);
       c.globalAlpha *= cut(1.05 - 0.142 * abs(off));
       const theta = (off * step) / r2;
-      for (let s = -6; s <= 6; s++) {
+      for (let s = -6; !g.minimal && s <= 6; s++) {
         const x = (s * step) / 13,
           yy = (x * x) / (2 * r2);
         for (let l of [-1, 1]) {
@@ -354,8 +359,9 @@ function makeProof() {
       if (alpha < 0.005) continue;
       c.save();
       c.globalAlpha = dark * alpha * (0.55 + 0.45 * focus + 0.27 * hot);
-      for (const dir of [-1, 1])
-        arc(radius + dir * (height / 2 + 9 + 10 * focus), cy, os?.Rail || '#753539', 0.94);
+      if (!g.minimal)
+        for (const dir of [-1, 1])
+          arc(radius + dir * (height / 2 + 9 + 10 * focus), cy, os?.Rail || '#753539', 0.94);
       for (let index = Math.round(position) - 4; index <= Math.round(position) + 4; index++) {
         const d = index - position - f.door * 2.85,
           angle = (d * step) / radius;
@@ -370,7 +376,7 @@ function makeProof() {
         c.globalAlpha *= power;
         const share = focus * bump(d / 0.54);
         c.fillStyle = share > 0.62 ? os?.Echo || '#c76963' : os?.Rail || '#7b3737';
-        for (let i = -6; i <= 6; i++) {
+        for (let i = -6; !g.minimal && i <= 6; i++) {
           const tx = (i * step) / 13;
           for (const dir of [-1, 1]) {
             if (!i && dir < 0 && focus > 0.5 && abs(d) * step < 104) continue;

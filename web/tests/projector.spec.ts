@@ -16,6 +16,9 @@ function watchErrors(page: Page) {
 }
 async function start(page: Page) {
   await page.goto('/');
+  await page.locator('.choice, #screen[data-ready=true]').first().waitFor();
+  const prompt = page.getByRole('button', { name: 'Ballistic', exact: true });
+  if (await prompt.isVisible()) await prompt.click();
   await expect(screen(page)).toHaveAttribute('data-ready', 'true');
   await expect(screen(page)).toHaveAttribute('data-session', 'idle');
 }
@@ -42,6 +45,88 @@ async function history(page: Page) {
     })
   );
 }
+test('upgraded profiles choose once, keep preferences and switch detail during use', async ({
+  page,
+  baseURL
+}) => {
+  const errors = watchErrors(page);
+  const read = async () => (await page.request.get('/api/preferences')).json();
+  const initial = await read();
+  const seed = async (prefs: object) => {
+    const saved = await page.request.post('/api/preferences', {
+      headers: { Origin: baseURL! },
+      data: { id: '', prefs }
+    });
+    expect(saved.ok()).toBe(true);
+  };
+  try {
+    await seed({
+      ...initial,
+      uiMode: '',
+      uiScale: 80,
+      curvature: 70,
+      phosphor: 'amber',
+      audio: 'eng'
+    });
+    await page.goto('/');
+    await expect(page.getByRole('main', { name: 'Choose interface' })).toBeVisible();
+    await page.keyboard.press('ArrowRight');
+    await expect(page.getByRole('button', { name: 'Minimal' })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(screen(page)).toHaveAttribute('data-ui-mode', 'minimal');
+    expect(await read()).toMatchObject({
+      uiMode: 'minimal',
+      uiScale: 80,
+      curvature: 70,
+      phosphor: 'amber',
+      audio: 'eng'
+    });
+    await page.reload();
+    await expect(screen(page)).toHaveAttribute('data-ui-mode', 'minimal');
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await page.keyboard.press('ArrowUp');
+    await expect(page.locator('#project')).toHaveAccessibleName('UI MODE MINIMAL');
+    await page.keyboard.press('Enter');
+    await expect(screen(page)).toHaveAttribute('data-ui-mode', 'ballistic');
+    await expect.poll(read).toMatchObject({ uiMode: 'ballistic' });
+    await page.reload();
+    await expect(screen(page)).toHaveAttribute('data-ui-mode', 'ballistic');
+    expect(errors).toEqual([]);
+  } finally {
+    await seed(initial);
+  }
+});
+
+test('choosing Classic on first launch still runs network setup exactly once', async ({
+  page,
+  baseURL
+}) => {
+  const initial = await (await page.request.get('/api/preferences')).json();
+  const seed = (prefs: object) =>
+    page.request.post('/api/preferences', {
+      headers: { Origin: baseURL! },
+      data: { id: '', prefs }
+    });
+  let setup = true;
+  await page.route('**/api/portable*', (route) => {
+    if (route.request().method() === 'POST') setup = false;
+    return route.fulfill({ json: { portable: true, setup } });
+  });
+  try {
+    await seed({ ...initial, uiMode: '' });
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Classic', exact: true }).click();
+    await page.getByRole('button', { name: 'DIRECT ONLY' }).click();
+    await expect(page.locator('.console')).toBeVisible();
+    await page.reload();
+    await expect(page.locator('.console')).toBeVisible();
+    await page.getByRole('button', { name: 'Projector', exact: true }).click();
+    await expect(screen(page)).toHaveAttribute('data-ui-mode', 'ballistic');
+  } finally {
+    await seed(initial);
+  }
+});
+
 test('real settings save, reload, service route and amber return contact', async ({ page }) => {
   const errors = watchErrors(page);
   await start(page);
@@ -283,6 +368,11 @@ test('the 2D renderer handles the empty profile and a title lookup', async ({ pa
   await expect(page.locator('#query')).toBeFocused();
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('Enter');
+  await expect(screen(page)).toHaveAttribute('data-ui-mode', 'minimal');
+  await page.keyboard.press('Enter');
+  await expect(screen(page)).toHaveAttribute('data-ui-mode', 'ballistic');
   await page.getByRole('button', { name: 'Return', exact: true }).click();
   await expect(screen(page)).toHaveAttribute('data-layer', 'GATE');
   expect(errors).toEqual([]);

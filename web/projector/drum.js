@@ -111,6 +111,7 @@ function makeGL() {
     'perforate',
     'black',
     'desktop',
+    'minimal',
     'panel',
     'contact',
     'still',
@@ -164,6 +165,7 @@ function makeGL() {
     const stock = stocks[option.colour];
     gl.uniform3fv(u.black, rgb(stock.base));
     gl.uniform1i(u.desktop, Number(!!stock.desktop));
+    gl.uniform1i(u.minimal, Number(g.minimal));
     gl.uniform3fv(u.panel, rgb(stock.desktop?.Panel || stock.base));
     gl.uniform3fv(u.contact, rgb(stock.index));
     gl.uniform4f(u.rings, g.r, g.r2, g.step, g.mid);
@@ -208,7 +210,9 @@ function resize() {
   const fh = Math.min(153, (step - 11) * 0.554),
     mid = 695 + Math.min(0, pad * 0.32);
   const extra = Math.max(0, pad * 0.77);
-  g = { w, h, dpi, pad, extra, baseRadius, r, r2, scale, spread, step, fh, mid };
+  const minimal = option.uiMode === 1;
+  g = { w, h, dpi, pad, extra, baseRadius, r, r2, scale, spread, step, fh, mid, minimal };
+  screenEl.dataset.uiMode = minimal ? 'minimal' : 'ballistic';
   screenEl.style.setProperty('--ui-dpi', dpi);
   screenEl.dataset.dpi = String(percentValue('uiScale'));
   screenEl.dataset.curvature = String(percentValue('curvature'));
@@ -427,7 +431,7 @@ function paintText(f) {
     pen.rotate(f.wind * 0.024 + depth * 0.34);
     pen.scale(1 + depth * 0.38 + f.breath * 0.017, 1 + depth * 0.38 + f.breath * 0.017);
     pen.translate(0, -pivot);
-    engraveHome(f);
+    if (!g.minimal) engraveHome(f);
     if (arrangement === 1) engravePopular(f);
     pen.restore();
   }
@@ -538,7 +542,7 @@ function paintResume(f, title, scale, z, lit, red) {
     '#8a4446',
     1.2
   );
-  for (let n = 0; n < 65; n++) {
+  for (let n = 0; !g.minimal && n < 65; n++) {
     const x = start + (n * length) / 64,
       h = (n % 8 === 0 ? 5.8 : 2.4) * mult;
     pen.fillStyle = x < elapsed ? '#fa796b' : '#884545';

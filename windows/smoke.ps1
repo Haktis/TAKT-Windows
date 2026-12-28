@@ -75,7 +75,9 @@ try {
     $fresh = Start-Desktop
     if (!$fresh.portable -or !$fresh.setup) { throw 'Expected initial network setup' }
     $notes = Invoke-WebRequest "$base/changelog" -NoProxy -TimeoutSec 5
-    if (!$notes.Content.Contains('DPI Scale')) { throw 'Missing changelog' }
+    if (!$notes.Content.Contains('Ballistic')) { throw 'Missing changelog' }
+    $initial = Invoke-RestMethod "$base/api/preferences" -NoProxy -TimeoutSec 5
+    if ($initial.uiMode -ne '') { throw 'Fresh installs must prompt for an interface' }
     $page = Invoke-WebRequest "$base/" -NoProxy -TimeoutSec 5
     if ($page.StatusCode -ne 200 -or $page.Content -notmatch 'TAKT') { throw 'Missing embedded interface' }
     $second = Start-Process -PassThru -FilePath $exe -ArgumentList '--no-open'

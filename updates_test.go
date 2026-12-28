@@ -118,7 +118,7 @@ func TestPortableDisplay(t *testing.T) {
 		t.Fatal(err)
 	}
 	p := a.db.prefs("")
-	if p.Design != "projector" || p.UIScale != 100 || p.Curvature != 100 {
+	if p.Design != "projector" || p.UIMode != "" || p.UIScale != 100 || p.Curvature != 100 {
 		t.Fatal(p)
 	}
 	j := job{App: a}
@@ -126,7 +126,7 @@ func TestPortableDisplay(t *testing.T) {
 		t.Fatal("projector palette")
 	}
 	change := a.lookSignal()
-	p.Design, p.UIScale, p.Curvature = "classic", 75, 60
+	p.Design, p.UIMode, p.UIScale, p.Curvature = "classic", "minimal", 75, 60
 	request := func(p Preferences) int {
 		b, _ := json.Marshal(map[string]any{"prefs": p})
 		r := httptest.NewRequest(http.MethodPost, "http://"+c.Listen+"/api/preferences", strings.NewReader(string(b)))
@@ -145,14 +145,16 @@ func TestPortableDisplay(t *testing.T) {
 		t.Fatal("no live display change")
 	}
 	style := j.playerStyle()
-	if style["design"] != "classic" || style["uiScale"] != 75 || style["inks"].(map[string]string)["accent"] != velvet.Accent {
+	if style["design"] != "classic" || style["uiMode"] != "minimal" || style["uiScale"] != 75 || style["inks"].(map[string]string)["accent"] != velvet.Accent {
 		t.Fatal(style)
 	}
-	for _, k := range []string{"design", "uiScale", "curvature"} {
+	for _, k := range []string{"design", "uiMode", "uiScale", "curvature"} {
 		bad := p
 		switch k {
 		case "design":
 			bad.Design = "invalid"
+		case "uiMode":
+			bad.UIMode = "invalid"
 		case "uiScale":
 			bad.UIScale = 5
 		case "curvature":

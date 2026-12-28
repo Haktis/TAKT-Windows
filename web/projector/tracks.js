@@ -12,7 +12,7 @@ function audioWheel(f) {
   pen.rotate(-0.16 * d.pos);
   for (const a of [-pi * 0.5, pi * 0.5]) {
     lensStroke(205, a - 0.63, a + 0.63, '#a85440', 1.45);
-    for (let i = -6; i <= 6; i++)
+    for (let i = -6; !g.minimal && i <= 6; i++)
       lensGuide(
         a + i * 0.1,
         207,
@@ -23,7 +23,7 @@ function audioWheel(f) {
   }
   pen.restore();
   for (const a of [-pi / 2, pi / 2]) {
-    lensGuide(a, 156, 215, bright, 1.35);
+    if (!g.minimal) lensGuide(a, 156, 215, bright, 1.35);
     pointer(...radialPoint(0, 0, 161, a), a, 11, bright);
   }
   if (n > 1) {
@@ -75,7 +75,7 @@ function knobBody() {
     haze.addColorStop(k, opacity(palette.ember, a));
   ring(195, haze);
   lensStroke(195, 0, pi * 2, opacity(palette.hot, 0.39), 1.2);
-  lensStroke(201, sweepStart, sweepEnd, opacity(palette.hot, 0.52), 1.1);
+  if (!g.minimal) lensStroke(201, sweepStart, sweepEnd, opacity(palette.hot, 0.52), 1.1);
   pen.fillStyle = opacity(palette.dark, 0.73);
   pen.fillRect(-112, -51, 224, 102);
   for (let i = -1; i <= 1; i++) {
@@ -138,23 +138,24 @@ function subtitleKnob() {
   stamp('knob', 0, 0, 428, 428, knobBody, 1.65);
   pen.save();
   pen.rotate(angle);
-  stamp(
-    'ridges',
-    0,
-    0,
-    408,
-    408,
-    () => {
-      stroke(
-        (c) => {
-          for (let i = 0; i < 180; i++) lensRule((i * pi) / 90, 184, i % 5 ? 189 : 194);
-        },
-        opacity(palette.hot, 0.5),
-        1.32
-      );
-    },
-    1.55
-  );
+  if (!g.minimal)
+    stamp(
+      'ridges',
+      0,
+      0,
+      408,
+      408,
+      () => {
+        stroke(
+          (c) => {
+            for (let i = 0; i < 180; i++) lensRule((i * pi) / 90, 184, i % 5 ? 189 : 194);
+          },
+          opacity(palette.hot, 0.5),
+          1.32
+        );
+      },
+      1.55
+    );
   const ink = bright ? palette.bone : palette.peach;
   stamp(
     'needle' + bright,
@@ -185,7 +186,7 @@ function subtitleKnob() {
     1.55
   );
   pen.restore();
-  for (let i = 0; i < n; i++) {
+  for (let i = 0; !g.minimal && i < n; i++) {
     const a = needle(i / Math.max(1, n - 1));
     lensGuide(
       a,
@@ -195,7 +196,8 @@ function subtitleKnob() {
       i === q.values[2] ? 2.85 : 1.55
     );
   }
-  lensGuide(sweepStart - 0.014, 209, 238, stress ? palette.bone : palette.peach, 2.15);
+  if (!g.minimal || stress)
+    lensGuide(sweepStart - 0.014, 209, 238, stress ? palette.bone : palette.peach, 2.15);
   // A fast turn advances whole letters through the mask. Short phase offsets
   // between the shafts keep the left, centre and right drums distinct.
   for (let i = 0; i < 3; i++) {
@@ -254,18 +256,19 @@ function syncRail(L, i) {
     '#833b31',
     1.08
   );
-  stroke(
-    (c) => {
-      for (let n = -20; n <= 20; n++) {
-        const x = (n * half) / 20,
-          h = n === 0 ? 9 : n % 5 === 0 ? 6 : 2.6;
-        c.moveTo(x, -h);
-        c.lineTo(x, h);
-      }
-    },
-    '#ac6350',
-    1.04
-  );
+  if (!g.minimal)
+    stroke(
+      (c) => {
+        for (let n = -20; n <= 20; n++) {
+          const x = (n * half) / 20,
+            h = n === 0 ? 9 : n % 5 === 0 ? 6 : 2.6;
+          c.moveTo(x, -h);
+          c.lineTo(x, h);
+        }
+      },
+      '#ac6350',
+      1.04
+    );
   const x = (value / limit) * half;
   if (value)
     stroke(

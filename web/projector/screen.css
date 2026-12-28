@@ -225,6 +225,11 @@ button:focus-visible {
 #finder .milled::after {
   transform: rotate(180deg);
 }
+#screen[data-ui-mode='minimal'] #finder .milled::before,
+#screen[data-ui-mode='minimal'] #finder .milled::after,
+#screen[data-ui-mode='minimal'] .query-track::before {
+  display: none;
+}
 #finder .milled[aria-pressed='false']::before,
 #finder .milled[aria-pressed='false']::after {
   opacity: 0.18;

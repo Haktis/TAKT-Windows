@@ -27,6 +27,7 @@ uniform vec4 rig;    // axle angle, radius, inside edge, menu travel
 uniform vec3 scales; // minutes under the head, end of film, row displacement
 uniform vec3 black;
 uniform bool desktop;
+uniform bool minimal;
 uniform vec3 panel,contact;
 uniform vec3 red,rose,ivory;
 uniform vec4 grip; // arc length, visibility, compression, horizontal travel
@@ -207,18 +208,24 @@ void main() {
       float li=.38+.62*side;
       float aa=max(.42,px*.62);
       float glint=bell((a-peakS)/119.);
-      float mech=graduated(angle,-d,mix(r*.00436332313,6.1,sideDoor),18.,24.,aa);
-      mech+=.36*graduated(scroll,d,4.2,12.,10.,aa);
-      float rim=band(d+13.5,.4,aa)*.53+band(d+48.,.45,aa)*.40+band(d+51.,.36,aa)*.17;
-      rim+=band(d-9.,.48,aa)*.32+band(d-26.,.36,aa)*.24;
-      rim+=band(d+57.,.6,aa)*band(mod(scroll+3.,6.)-3.,.78,aa)*.51;
-      float burn=max(0.,sin(angle*.031+1.8))*.035;
-      float dots=band(mod(angle+30.5,61.)-30.5,1.08,aa)*band(d+51.,1.2,aa);
-      float reflection=.16*bell((d+26.)/21.)+.036*bell((d+48.)/45.);
-      float under=bell((d-16.)/15.);
-      col+=ap*li*light*(rose*(mech*.47+rim*.59+dots*.41)*(.82+.6*glint)+red*(reflection*(.18+burn)+.024*under));
+      if(minimal){
+        // A single, low-contrast row of cuts runs just outside the pulse.
+        float cuts=band(d+17.,2.7,aa)*band(mod(angle+4.5,9.)-4.5,.57,aa);
+        col+=ap*li*cuts*(rose*.34*light+ivory*.46*gleam);
+      }else{
+        float mech=graduated(angle,-d,mix(r*.00436332313,6.1,sideDoor),18.,24.,aa);
+        mech+=.36*graduated(scroll,d,4.2,12.,10.,aa);
+        float rim=band(d+13.5,.4,aa)*.53+band(d+48.,.45,aa)*.40+band(d+51.,.36,aa)*.17;
+        rim+=band(d-9.,.48,aa)*.32+band(d-26.,.36,aa)*.24;
+        rim+=band(d+57.,.6,aa)*band(mod(scroll+3.,6.)-3.,.78,aa)*.51;
+        float burn=max(0.,sin(angle*.031+1.8))*.035;
+        float dots=band(mod(angle+30.5,61.)-30.5,1.08,aa)*band(d+51.,1.2,aa);
+        float reflection=.16*bell((d+26.)/21.)+.036*bell((d+48.)/45.);
+        float under=bell((d-16.)/15.);
+        col+=ap*li*light*(rose*(mech*.47+rim*.59+dots*.41)*(.82+.6*glint)+red*(reflection*(.18+burn)+.024*under));
+        col+=ap*li*gleam*(ivory*(.79*mech+.46*rim+.42*dots)+rose*.55*reflection);
+      }
       float dist=a-peakS;
-      col+=ap*li*gleam*(ivory*(.79*mech+.46*rim+.42*dots)+rose*.55*reflection);
       float crestAmp=.78+beat*.31;
       float tremor=sin(dist*.048+t*.82)*.28+sin(dist*.027-t*1.35)*.19;
       // The return control is a short section of the live trace. Each cut
@@ -256,6 +263,7 @@ void main() {
       float diffuse=.20+.8*side;
       float ghostSpread=3.0+1.35*sin(a*.017-t*1.56)+.65*vent+pad*(.68+3.3*pressure);
       for(int l=1;l<=3;l++){
+        if(minimal&&l>1)break;
         float f=float(l),offset=f*ghostSpread;
         float dd=filament(d+offset,dist-3.8*f,crestAmp*(1.-f*.075));
         float other=filament(d-offset*.72,dist+1.88*f,crestAmp*(1.-f*.058));
@@ -347,19 +355,21 @@ void main() {
         float glow=ease(0.,1.3,perforate*7.3-abs(round(tooth)));
         col+=ap*glow*(ivory*band(loc.x,4.,aa)*band(loc.y,2.,aa)+red*.6*bell(length(loc)/6.));
       }
-      float rimScale=1.-dormant*.49;
-      float hole=band(outside-10.5*rimScale,2.4*rimScale,aa)*band(mod(fx*13.+.5,1.)-.5,.209,aa*13./stepSize);
-      if(popularOn&&m<0.)hole*=1.-full*(1.-ease(84.,140.,abs(j)*stepSize))*(1.-ease(10.,15.,edge));
-      float ruled=band(outside-19.*rimScale,.41,aa)+band(outside-23.*rimScale,.28,aa)*.37;
-      float tiny=graduated(s+pos*stepSize,m,stepSize/37.,fh*.5+29.,13.,aa);
-      if(popularOn){
-        float marks=ease(.12,.28,abs(fx))*ease(62.,124.,abs(s));
-        tiny=full*marks*graduated(s+pos*stepSize,-m,stepSize/48.,fh*.5+27.,12.,aa);
-        tiny+=full*ease(25.,57.,abs(s))*graduated(s+pos*stepSize,m,stepSize/51.,fh*.5+29.,10.,aa)*.53;
+      if(!minimal){
+        float rimScale=1.-dormant*.49;
+        float hole=band(outside-10.5*rimScale,2.4*rimScale,aa)*band(mod(fx*13.+.5,1.)-.5,.209,aa*13./stepSize);
+        if(popularOn&&m<0.)hole*=1.-full*(1.-ease(84.,140.,abs(j)*stepSize))*(1.-ease(10.,15.,edge));
+        float ruled=band(outside-19.*rimScale,.41,aa)+band(outside-23.*rimScale,.28,aa)*.37;
+        float tiny=graduated(s+pos*stepSize,m,stepSize/37.,fh*.5+29.,13.,aa);
+        if(popularOn){
+          float marks=ease(.12,.28,abs(fx))*ease(62.,124.,abs(s));
+          tiny=full*marks*graduated(s+pos*stepSize,-m,stepSize/48.,fh*.5+27.,12.,aa);
+          tiny+=full*ease(25.,57.,abs(s))*graduated(s+pos*stepSize,m,stepSize/51.,fh*.5+29.,10.,aa)*.53;
+        }
+        float sideLight=(.15+.34*ink+.25*atGate+.2*heat)*endFade;
+        col+=ap*sideLight*(rose*(hole*.73+ruled*.53+tiny*.4)+red*(bell((outside-11.)/9.)*.106));
+        col+=ap*endFade*gleam*(ivory*(hole*.69+ruled*.52+.41*tiny)+rose*.066*bell((outside-11.)/11.));
       }
-      float sideLight=(.15+.34*ink+.25*atGate+.2*heat)*endFade;
-      col+=ap*sideLight*(rose*(hole*.73+ruled*.53+tiny*.4)+red*(bell((outside-11.)/9.)*.106));
-      col+=ap*endFade*gleam*(ivory*(hole*.69+ruled*.52+.41*tiny)+rose*.066*bell((outside-11.)/11.));
       float width=stepSize*.5-1.6;
       float gateS=abs(s)-width;
       float gateY=outside-4.;
@@ -369,7 +379,7 @@ void main() {
       float focus=bell((abs(gateS)+abs(gateY))/14.);
       col+=ap*full*(frameEdge*.91*ivory+red*focus*(.29+.48*strength)+ivory*gleam*focus*.63);
     }
-    if(!popularOn){
+    if(!popularOn&&!minimal){
       if(m < -fh*.5 - 23.){
         float outer=-m-fh*.5;
         float mm=s+scales.x*10.;

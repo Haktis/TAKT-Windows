@@ -271,7 +271,7 @@ function punchMarks(row, cy) {
     if (edge < 0.005) continue;
     const saved = popular.saved.includes(id);
     const near = 1 - smooth(0.14, 0.81, abs(off));
-    if (focus > 0.1 && abs(a) < 1) {
+    if (!g.minimal && focus > 0.1 && abs(a) < 1) {
       // The rank leaves the scale and slips between two perforations as its
       // frame seats. The same number follows the frame back on the way out.
       const seat = 1 - smooth(68, 164, abs(off) * step);
@@ -357,6 +357,7 @@ function engravePopular(f) {
         lit ? palette.bone : '#e99788',
         lit ? 6 : 2
       );
+      if (g.minimal) return;
       for (const d of [-1, 1]) {
         const x = d * (width / 2 + 12);
         pen.fillStyle = lit ? palette.hot : '#a6594c';
@@ -440,7 +441,7 @@ function episodeWheel() {
   pen.translate(x, y);
   pen.scale(unit, unit);
   const hot = over === 24;
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; !g.minimal && i < 8; i++) {
     const u = (i + mod(chapter.pos * 5, 1)) * 0.125;
     const h = 7.6 - 2 * u + 0.6 * cos(i * pi);
     pen.fillStyle = opacity(palette.hot, (hot ? 1 : 0.8) * (1 - 0.8 * u));

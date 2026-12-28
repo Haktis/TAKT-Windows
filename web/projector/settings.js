@@ -7,6 +7,7 @@ const setDefs = {
   colour: ['PHOSPHOR'],
   uiScale: ['DPI SCALE', ...graduations(60, 110)],
   curvature: ['CURVATURE', ...graduations(25, 135)],
+  uiMode: ['UI MODE', 'BALLISTIC', 'MINIMAL'],
   picture: ['PICTURE', 'FIT', 'TRIM', 'FILL'],
   compressor: ['COMPRESSOR', 'OFF', 'GENTLE', 'NIGHT'],
   language: ['TMDB', 'ENG', 'RUS'],
@@ -36,7 +37,7 @@ const setDefs = {
 const settingsBanks = [
   [
     ['colour', 'picture', 'compressor', 'uiScale'],
-    ['language', 'autoplay', 'motion', 'curvature']
+    ['language', 'autoplay', 'motion', 'curvature', 'uiMode']
   ],
   [
     ['audio', 'sub', 'studio'],
@@ -186,16 +187,15 @@ function benchLayout(index = adjust.section) {
   const keys = settingsBanks[index];
   const wings = keys.flatMap((list, b) =>
     list.map((key, i) => {
-      const y = narrow
-        ? 479 + i * (list.length === 4 ? 56 : 81)
-        : cy + (i - (list.length - 1) / 2) * (list.length === 4 ? 117 : 161);
+      const pitch = narrow ? 168 / (list.length - 1) : Math.min(161, 360 / (list.length - 1));
+      const y = narrow ? 479 + i * pitch : cy + (i - (list.length - 1) / 2) * pitch;
       const dx = narrow ? w * 0.232 : x - 24 * u * ((y - cy) / 170) ** 2;
       return {
         key,
         x: dx * (b ? 1 : -1),
         y,
         w: narrow ? w * 0.44 : Math.min(w * 0.241, 255 * u),
-        h: narrow ? (list.length === 4 ? 52 : 70) : 104
+        h: Math.min(narrow ? 70 : 104, pitch - 3)
       };
     })
   );
@@ -314,7 +314,7 @@ function changeSetting(k, step) {
   adjust.edit = null;
   if (k === 'audio' || k === 'sub') prefs[Number(k === 'sub')] = i;
   else option[k] = i;
-  if (displaySetting(k)) resize();
+  if (displaySetting(k) || k === 'uiMode') resize();
   if (k === 'colour') changeStock();
   if (k === 'indexer') routeOptions();
   else if (k === 'search' || k === 'download') saveRoute();
@@ -533,7 +533,7 @@ function benchUp(e, p) {
       changeSetting(d.key, next - readValue(d.key));
     } else if (d.key === 'indexer') void testRoute();
     else activateValue(d.key, p.x < 0 ? -1 : 1);
-  } else if (h === 'routes' || service(h) || binary(h)) activateValue(h);
+  } else if (h === 'routes' || service(h) || binary(h) || h === 'uiMode') activateValue(h);
   else if (d.active || abs(p.x - w.x) > 53 * L.u) activateValue(h, p.x < w.x ? -1 : 1);
   benchPointer(e, p);
 }

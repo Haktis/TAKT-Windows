@@ -33,7 +33,7 @@ vec3 diaphragm(vec2 v,float spin,float grain,float gleam,float aa){
     float grid=band(length(dots),.62,aa);
     float line=.8*band(g.x,.37,aa)+.8*band(g.y,.37,aa);
     line+=band(dots.x,.46,aa)*band(g.y,2.4,aa)+band(dots.y,.46,aa)*band(g.x,2.4,aa);
-    screen+=rose*(line*.134+grid*.23)*(1.-ease(93.,164.,length(g)))*(1.-ease(38.,80.,v.y));
+    if(!minimal)screen+=rose*(line*.134+grid*.23)*(1.-ease(93.,164.,length(g)))*(1.-ease(38.,80.,v.y));
     screen+=ivory*.055*gleam*(.5+.5*bell((r-iris)/47.));
     tone=mix(tone,screen,inside);
   }

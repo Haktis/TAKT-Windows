@@ -1,5 +1,12 @@
 # TAKT for Windows
 
+## 0.1.0 Beta 3
+
+- Choose Minimal, Ballistic or Classic the first time you open TAKT after installing or updating. Your profile remembers the choice and keeps your history, colours, scale and curvature.
+- Minimal keeps the heartbeat, a faint row of marks and active controls. Ballistic keeps the full scales, numbering and film perforations. Switch between them under Playback → UI Mode.
+- The main player wheel is 20% smaller at every DPI. Its edge fades into the video. The centre holds only a softly lit play or pause symbol. Hover over a control to see its current value next to it.
+- EXIT closes playback. Back still takes you up one menu.
+
 ## 0.1.0 Beta 2
 
 - Classic now carries into the player with a compact list, rectangular controls and a straight seek bar. Projector keeps the circular dial. TAKT remembers your choice.

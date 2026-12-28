@@ -263,7 +263,7 @@ func (j *job) playerStyle() map[string]any {
 	} else {
 		inks = playerInks(j.cfg.themeDir, profile.Phosphor)
 	}
-	return map[string]any{"design": profile.Design, "uiScale": profile.UIScale,
+	return map[string]any{"design": profile.Design, "uiMode": profile.UIMode, "uiScale": profile.UIScale,
 		"reduced": profile.Reduced, "inks": inks}
 }
 

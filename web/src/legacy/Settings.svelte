@@ -116,6 +116,13 @@
         </select>
       </label>
       <label>
+        Projector UI mode
+        <select bind:value={p.uiMode} onchange={() => (done = false)}>
+          <option value="ballistic">Ballistic</option>
+          <option value="minimal">Minimal</option>
+        </select>
+      </label>
+      <label>
         DPI scale
         <select bind:value={p.uiScale} onchange={() => (done = false)}>
           {#each Array.from({ length: 11 }, (_, i) => 60 + i * 5) as scale}

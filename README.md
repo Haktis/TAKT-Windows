@@ -5,7 +5,8 @@
 1. Open **Releases** on the project page and download **TAKT-Windows-x64.zip** from the latest test release.
 2. Extract the entire ZIP into a writable folder. Keep **TAKT.exe** and **runtime** together.
 3. Run **TAKT.exe**. Use the tray icon or launch the EXE again to reopen the interface in your default browser.
-4. Enter an HTTP or SOCKS5 proxy on first launch, or select **Direct only**. Wait for the indexers to load.
+4. Choose **Minimal**, **Ballistic** or **Classic**. Use the arrow keys and **Enter**, or click a preview. Existing profiles also choose once when upgrading from Beta 1 or 2.
+5. Enter an HTTP or SOCKS5 proxy on first launch, or select **Direct only**. Wait for the indexers to load.
 
 ## Configure networking
 
@@ -18,11 +19,12 @@
 
 1. Type a title or press **/** to search. Press **Enter** to select a result. Use **↑ / ↓** to switch lists in Popular.
 2. Open a source and select the file, audio and subtitles. Press **Enter** to play. Use media you have permission to access.
-3. Right-click for the player controls, or press **Tab** to centre them. Scroll over a control to adjust it. Press **Escape** to step back. Press **Q** to leave playback.
+3. Right-click for the player controls, or press **Tab** to centre them. Scroll over a control to adjust it. Press **Escape** to step back. Choose **EXIT** or press **Q** to leave playback.
 
 ## Adjust the interface
 
 - Use **⋯** to switch to Classic and **[◉]** to return to Projector. The player follows your choice.
+- In Projector, open **Playback → UI Mode**. Choose **Minimal** for a quieter display or **Ballistic** for full markings. In Classic, use **Settings → Projector UI mode → Save** to set the mode for your next switch to Projector.
 - In Projector, open the ridged part of the upper arc. Under **Playback**, adjust **DPI Scale** and **Curvature** with the wheel or arrow keys. Set both to **100%** to restore the original proportions.
 - In Classic, use **Settings → DPI scale → Save**. Scale changes affect the web controls and player controls together.
 

@@ -79,6 +79,7 @@ function benchNav(L, peak) {
     );
     pen.restore();
   }
+  if (g.minimal) return;
   const origin = Math.asin(cut(-peak / L.r, -0.96, 0.96));
   for (let n = -18; n <= 18; n++) {
     if (!n) continue;
@@ -102,7 +103,9 @@ function drawSetting(k, lit, hot, roll = 0) {
   line(name, 0, -22, 1.16, 1.65, lit ? palette.peach : palette.mid, 2, lit ? 1 : 0.92);
   pen.translate(0, 11);
   const active = readValue(k);
-  if (k === 'colour') {
+  if (g.minimal && k === 'colour') {
+    line(val, 0, 0, Math.min(1.63, 180 / letterWidth(val, 1, 0.65)), 0.65, col, lit ? 5 : 1.6);
+  } else if (k === 'colour') {
     // A row of slots, from the deepest oxide to the exposed paper.
     for (let i = 0; i < 17; i++) {
       const colour = i < 11 ? palette.hot : palette.bone;
@@ -110,7 +113,7 @@ function drawSetting(k, lit, hot, roll = 0) {
       pen.fillStyle = opacity(colour, i < 11 ? 0.18 + i * 0.068 : 0.44 + (i - 11) * 0.11);
       pen.fillRect(x - 2.15, -9, 4.3, 18);
     }
-  } else if (binary(k)) {
+  } else if (binary(k) && !g.minimal) {
     const gap = k === 'motion' ? 28 : 9;
     textMark(val, -21, 0, 21, col, lit ? 1 : 0.93, 'center', lit ? 3 : 1);
     const x = gap + 26;
@@ -150,6 +153,13 @@ function drawSetting(k, lit, hot, roll = 0) {
     pen.fillRect(-a - 2, -2.25, 4.5, 4.5);
     return;
   }
+  if (g.minimal) {
+    if (hot || lit) {
+      pen.fillStyle = lit ? palette.hot : palette.mid;
+      pen.fillRect(-16, 16, 32, 1.5);
+    }
+    return;
+  }
   const width = k === 'colour' ? 60 : Math.min(69, letterWidth(val, 1.63, 0.65) / 2);
   for (const dir of [-1, 1]) {
     for (let n = 0; n < 9; n++) {
@@ -167,7 +177,7 @@ function sideBank(f) {
     const lit = f.bench.key === k,
       hot = adjust.over === k;
     const turn = adjust.direction * roll * (f.bench.leaving ? -0.22 : 0.34);
-    const u = L.narrow ? (L.w < 505 ? 0.72 : 0.84) : L.u;
+    const u = L.narrow ? Math.min(L.w < 505 ? 0.72 : 0.84, ctrl.h / 65) : L.u;
     const dy = (1 - iris) * 24;
     pen.save();
     pen.translate(0, L.cy);
@@ -222,6 +232,7 @@ function graduation(n) {
 function irisScale(f) {
   const z = f.bench,
     n = choiceCount(z.key);
+  if (g.minimal) return;
   const angle =
     n <= 1 ? 0 : ((z.leaving ? adjust.former : adjust.focus) / (n - 1) - 0.5) * pi * 1.35;
   pen.save();
@@ -321,7 +332,7 @@ function responseScope() {
   const i = option.compressor,
     level = preferred.matches ? 0.65 : 0.68 + 0.26 * sin(time * 2.7) + 0.043 * sin(time * 9.1);
   stamp('response' + i, 0, -36, 289, 199, () => {
-    for (let n = 0; n < 5; n++) {
+    for (let n = 0; !g.minimal && n < 5; n++) {
       const x = -86 + n * 43,
         y = 68 - n * 34;
       stroke(
@@ -441,7 +452,7 @@ function nextScope() {
       const x = 65 * d;
       pen.save();
       pen.globalAlpha *= d > 0 && !go ? 0.35 : 1;
-      for (let i = -3; i <= 3; i++)
+      for (let i = -3; !g.minimal && i <= 3; i++)
         for (const j of [1, -1]) {
           pen.fillStyle = opacity(palette.hot, 0.78);
           pen.fillRect(x + 12 * i - 2, 44 * j - 1.6, 5.6, 3.8);
@@ -518,7 +529,7 @@ function sourceScope() {
     ].join('-');
   stamp(key, 0, -33, 296, 207, () => {
     const start = -108;
-    for (let i = 0; i < 55; i++) {
+    for (let i = 0; (!g.minimal || rows.length) && i < 55; i++) {
       const x = start + 4 * i;
       const r = rows[Math.floor((rows.length * i) / 55)];
       const h = r ? Math.min(64, 5 + Math.sqrt(r.seeds || 0) * 3.5) : 1;
@@ -533,7 +544,7 @@ function sourceScope() {
     if (!adjust.bank.records.length) {
       const k = selectedKey();
       textMark(setDefs[k][0], 0, -60, 14, palette.peach, 0.95);
-      for (let j = 0; j < choiceCount(k); j++) {
+      for (let j = 0; !g.minimal && j < choiceCount(k); j++) {
         const x = (j - (choiceCount(k) - 1) / 2) * Math.min(32, 202 / choiceCount(k));
         const active = j === readValue(k);
         pen.fillStyle = active ? palette.bone : palette.mid;
@@ -587,6 +598,30 @@ function instrument(f) {
     choice = settingName(k);
   let reading = setDefs[k][0];
   switch (k) {
+    case 'uiMode':
+      stamp('mode' + choice, 0, -31, 295, 182, () => {
+        pen.translate(0, -7);
+        pen.scale(0.82, 0.82);
+        for (let n = -17; n <= 17; n++) {
+          const a = (n * 9) / 340;
+          const h = g.minimal ? 6 : n % 5 ? 10 : 24;
+          pen.save();
+          pen.translate(...radialPoint(0, 340, 355, a));
+          pen.rotate(a);
+          pen.fillStyle = palette.mid;
+          pen.fillRect(-0.7, -h, 1.4, h);
+          pen.restore();
+        }
+        const path = new Path2D(tracePath(340, 161));
+        pen.lineWidth = 3;
+        pen.strokeStyle = pen.shadowColor = palette.hot;
+        pen.shadowBlur = 10;
+        pen.stroke(path);
+        pen.lineWidth = 1.3;
+        pen.strokeStyle = palette.bone;
+        pen.stroke(path);
+      });
+      break;
     case 'uiScale':
     case 'curvature': {
       // Reconstruct the loaded aperture, including the actual two radii.
@@ -607,7 +642,7 @@ function instrument(f) {
         const arc = radius * ratio;
         const theta = Math.asin(Math.min(1, width / (2 * arc)));
         stroke((c) => c.arc(0, cy, arc, -pi / 2 - theta, -pi / 2 + theta), palette.hot, 1.5, 4);
-        for (let i = -10; i <= 10; i++) {
+        for (let i = -10; !g.minimal && i <= 10; i++) {
           const a = (i * theta) / 10;
           stroke(
             (c) => {
@@ -712,6 +747,7 @@ function proofIris(f) {
     pen.arc(0, 0, 170, 0, 2 * pi);
     pen.fill();
     lensStroke(170, 0, 2 * pi, '#b0594b', 1.2);
+    if (g.minimal) return;
     for (let x = -120; x <= 120; x += 20)
       for (let y = -120; y <= 80; y += 20) {
         if (Math.hypot(x, y - 30) > 150) continue;

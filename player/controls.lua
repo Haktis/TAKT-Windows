@@ -23,7 +23,7 @@ local function text(s,n)
 end
 local c = {volume=100,scale='Fit',zoom=0,compressor='Off',subDelay=0,subScale=1,subPos=100,audioDelay=0,restyle=false}
 local cfg, ready = {files={}}, false
-local classic, dpi = false, 1
+local classic, minimal, dpi = false, false, 1
 local menu, disappearing, timer
 local message, untilMessage, untilBar = '',0,0
 local lastX,lastY = -100,-100
@@ -156,7 +156,7 @@ local function build(page)
             row('files','Playlist',at..' / '..#cfg.files)
         end
         row('sources','Sources','↗')
-        row('quit','Return to TAKT','Q')
+        row('quit','EXIT','Q')
     else
         row('back',({style='Sub style',picture='Picture',files='Playlist',sub='Subtitles',audio='Audio',compressor='Compressor'})[page],'Back')
         if page=='audio' or page=='sub' then
@@ -191,6 +191,9 @@ local pi, sin, cos, atan = math.pi, math.sin, math.cos, math.atan2 or math.atan
 local turn = 2*pi
 local function polar(x,y,r,a) return x+r*sin(a),y-r*cos(a) end
 local function sector(m,i) return (i-1)*turn/#m.rows end
+-- The diameter is independent of the shared DPI multiplier. Keep the text
+-- and all hit regions in the same local coordinates all the way to the edge.
+local labelRadius, centreRadius = 161, 96
 local function rowHalfWidth(y) return math.sqrt(212^2-y*y)-17 end
 local function screen()
     local w,h=mp.get_osd_size()
@@ -215,7 +218,7 @@ local function place(m)
         m.y=clamp(m.y,m.half*m.u,H-m.half*m.u)
         return
     end
-    m.u=min(1,(W-16)/536,(H-16)/536)
+    m.u=min(m.page=='main' and .8 or .87,(W-16)/536,(H-16)/536)
     local edge=267*m.u
     m.x,m.y=clamp(m.x,edge,W-edge),clamp(m.y,edge,H-edge)
     m.count=min(7,#m.rows-1)
@@ -233,9 +236,9 @@ local function hover(m)
         return nil
     end
     local rr=x*x+y*y
-    if rr>265^2 then return nil end
+    if rr>232^2 then return nil end
     if m.page=='main' then
-        if rr<116^2 then return nil end
+        if rr<centreRadius^2 then return nil end
         local n=#m.rows
         return round(atan(x,-y)*n/turn)%n+1
     end
@@ -327,7 +330,7 @@ choose=function(r,pointerRow)
         if classic then
             middle=middle+185*menu.u
         elseif k=='syncAudio' then
-            middle=polar(menu.x,menu.y,174*menu.u,sector(menu,pointerRow))
+            middle=polar(menu.x,menu.y,labelRadius*menu.u,sector(menu,pointerRow))
         elseif k=='align' then
             -- The two marks are right-justified in this row.
             local dy=menu.first+(pointerRow-menu.top)*42
@@ -369,7 +372,7 @@ local function click()
         local i=hover(menu)
         if not classic and not i and menu.page=='main' then
             local x,y=mouse()
-            if (x-menu.x)^2+(y-menu.y)^2<(116*menu.u)^2 then toggle() end
+            if (x-menu.x)^2+(y-menu.y)^2<(centreRadius*menu.u)^2 then toggle() end
         end
         choose(menu.rows[i or 0],i)
         return
@@ -463,16 +466,6 @@ local function arc(x,y,r,a,b,width)
     for i=n,0,-1 do path[#path+1]=pt(polar(x,y,r-width,a+(b-a)*i/n)) end
     return concat(path,' ')
 end
-local function ribs(x,y,r,a,u)
-    local teeth={}
-    for i=-8,8 do
-        local v=a+i*4.55*u/r
-        local h=(3+6*cos(i*.18))*u
-        teeth[#teeth+1]=radial(x,y,v,r-h,r+h,1.45*u)
-    end
-    vector(teeth,brass,54,3)
-    vector(teeth,brass)
-end
 local function ecg(x,y,a,u,color,beat)
     local points={{-31,0},{-23,0},{-17,-3},{-13,0},{-7,0},{-4,5},{0,-16*beat},{4,7},{7,0},{14,0},{21,-3},{27,0},{31,0}}
     local dx,dy=cos(a),sin(a)
@@ -486,44 +479,67 @@ local function ecg(x,y,a,u,color,beat)
     vector(segments,fg)
 end
 local titles={picture='PICTURE',audio='AUDIO',sub='SUBS',style='SUB SET',compressor='COMP',volume='VOLUME',
-    syncAudio='A SYNC',files='FILES',sources='SOURCES',quit='RETURN'}
+    syncAudio='A SYNC',files='FILES',sources='SOURCES',quit='EXIT'}
 local function angleFor(m,i)
     if m.page=='main' then return sector(m,i or 1) end
     if not i or i==1 then return 0 end
     return -pi/2-math.asin(clamp((m.first+(i-m.top)*42)/224,-.84,.84))
 end
+-- Keep the transport in the middle even while a sector is selected.
+-- Adjustable values travel with their own labels instead of taking it over.
+local function centre(x,y,u)
+    local glyph
+    if get('pause') then
+        glyph='m '..pt(x-11*u,y-20*u)..' l '..pt(x+21*u,y)..' '..pt(x-11*u,y+20*u)
+    else
+        glyph={line(x-9*u,y-18*u,x-9*u,y+18*u,7*u),line(x+9*u,y-18*u,x+9*u,y+18*u,7*u)}
+    end
+    vector(glyph,red,minimal and 82 or 38,11*u)
+    vector(glyph,hot,42,3*u)
+    vector(glyph,fg)
+end
+local function sectorValue(row)
+    local k=row.key
+    if k=='sources' or k=='quit' then return end
+    if k=='style' then return format('%+d ms',round(1000*c.subDelay)) end
+    if k=='audio' or k=='sub' then return text(trackLabel(k):match('^%S+') or 'OFF',7):upper() end
+    return row.value
+end
 local function engraved(m)
     local x,y,u=m.x,m.y,m.u
     local main=m.page=='main'
     out={}
-    vector(disc(x,y,254*u),bg,18)
-    vector(disc(x,y,222*u),panelInk,main and 140 or 75)
-    -- One mask for all concentric engravings. Even an empty part of a
-    -- full-width ASS bitmap costs a blend on software video outputs.
-    local ticks={}
-    for n=0,119 do
-        local major=n%10==0
-        local len=major and 14 or n%5==0 and 9 or 4
-        ticks[#ticks+1]=radial(x,y,n*turn/120,232*u,(232+len)*u,(major and 1.8 or 1)*u)
-    end
-    ticks[#ticks+1]=arc(x,y,251*u,0,turn,.65*u)
-    ticks[#ticks+1]=arc(x,y,226*u,0,turn,1.65*u)
+    -- Feather the whole silhouette into the movie. Only the stationary plate
+    -- carries the broad blur, never the moving contact.
+    vector(disc(x,y,224*u),bg,34,19*u)
+    vector(disc(x,y,202*u),panelInk,main and 125 or 64,24*u)
     if main then
-        ticks[#ticks+1]=arc(x,y,127*u,0,turn,1*u)
+        centre(x,y,u)
+        local cuts={}
         for i,row in ipairs(m.rows) do
             local a=sector(m,i)
-            local col=row.key=='quit' and brass or (m.selected==i and fg or dim)
-            local tx,ty=polar(x,y,174*u,a)
-            ticks[#ticks+1]=radial(x,y,a+pi/#m.rows,146*u,204*u,.7*u)
-            label(tx,ty,titles[row.key],col,(m.selected==i and 21 or 18.5)*u,5,mono,1.45*u)
-            if row.key=='quit' then ribs(x,y,225*u,a,u) end
+            local selected=m.selected==i
+            local col=row.key=='quit' and brass or (selected and fg or dim)
+            local tx,ty=polar(x,y,(labelRadius-(selected and 6 or 0))*u,a)
+            if not minimal then
+                cuts[#cuts+1]=radial(x,y,a+pi/#m.rows,146*u,178*u,1.05*u)
+            end
+            label(tx,ty,titles[row.key],col,(selected and 22 or 20)*u,5,mono,.98*u,selected and red)
+            if selected then
+                local value=sectorValue(row)
+                if value then
+                    local vx,vy=polar(x,y,108*u,a)
+                    if abs(cos(a))<.46 then vx,vy=tx,ty+24*u end
+                    label(vx,vy,value,hot,18.5*u,5,mono,.25*u)
+                end
+            end
         end
+        vector(cuts,red,118)
     else
         local items=m.rows
         local heading=string.upper(items[1].label)
-        ribs(x,y,225*u,0,u)
         label(x,y-178*u,heading,m.selected==1 and brass or fg,30*u,5,serif,2.4*u)
-        vector(arc(x,y,154*u,-.37,.37,1*u),red,98)
+        if not minimal then vector(arc(x,y,154*u,-.37,.37,1*u),red,98) end
         for i=m.top,m.top+m.count-1 do
             local row=items[i]
             if row then
@@ -558,53 +574,7 @@ local function engraved(m)
             label(x,y+187*u,format('%02d  /  %02d',max(1,(m.selected or m.top)-1),#items-1),dim,17*u,5,mono,1)
         end
     end
-    vector(ticks,red,81)
     return concat(out,'\n')
-end
-local function centre(m)
-    local x,y,u=m.x,m.y,m.u
-    local row=m.rows[m.selected or 0]
-    local key=row and row.key
-    local top,number,foot='TAKT',nil,text(cfg.title,19)
-    local gain
-    if row then
-        top=string.upper(row.label)
-        number=string.upper(row.value or '')
-        foot=''
-        if key=='audio' or key=='sub' then
-            local v=trackLabel(key)
-            number=string.upper(v:match('^%S+') or 'OFF')
-            foot=text(v:match('^%S+%s+(.+)') or '',19)
-        elseif key=='volume' then
-            gain=c.volume/200
-            foot='COMP   '..c.compressor:upper()
-        elseif key=='syncAudio' or key=='style' then
-            number=format('%+d',round(1000*(key=='style' and c.subDelay or c.audioDelay)))
-            foot=key=='syncAudio' and '−   ms   +' or 'ms'
-        elseif key=='picture' then
-            foot=round(100*2^(c.scale=='Custom' and c.zoom or 0))..'%'
-        elseif key=='quit' or key=='sources' then
-            number=key=='quit' and 'TAKT' or 'SOURCES'
-            top=key=='quit' and 'RETURN' or 'FILM'
-            foot=text(cfg.title,19)
-        elseif key=='compressor' then
-            foot='VOL  '..c.volume..'%'
-        end
-    end
-    label(x,y-62*u,top,key=='quit' and brass or hot,16.5*u,5,mono,1.8*u)
-    if number then
-        number=text(number,12)
-        local size=min(63,277/max(1,#number))*u
-        label(x,y-3*u,number,fg,size,5,serif,1.8*u,red)
-    elseif get('pause') then
-        vector('m '..pt(x-10*u,y-18*u)..' l '..pt(x+19*u,y)..' '..pt(x-10*u,y+18*u),fg)
-    else
-        vector({line(x-8*u,y-17*u,x-8*u,y+17*u,6*u),line(x+8*u,y-17*u,x+8*u,y+17*u,6*u)},fg)
-    end
-    if gain then
-        vector(arc(x,y,120*u,-2.14,-2.14+max(.002,4.28*gain),2*u),hot)
-    end
-    label(x,y+58*u,foot,fg,17*u,5,mono,.3*u)
 end
 local function clipEvent(data,x,y,w,h)
     local tag=format('\\clip(%d,%d,%d,%d)',round(x-w),round(y-h),round(x+w),round(y+h))
@@ -665,12 +635,7 @@ local function paintMenu(m,now)
         present(dial)
         return opening<1 or m.shut
     end
-    if not m.still then
-        m.still=engraved(m)
-        out={}
-        if m.page=='main' then centre(m) end
-        m.readout=concat(out,'\n')
-    end
+    m.still=m.still or engraved(m)
     local goal=angleFor(m,m.selected)
     if not m.angle then m.angle=goal-.88;m.last=now end
     local d=(goal-m.angle+pi)%turn-pi
@@ -679,15 +644,19 @@ local function paintMenu(m,now)
     m.angle=m.angle+d*(1-math.exp(-dt*28))
     if cfg.reduced or abs(d)<.002 then m.angle=goal end
     local a=m.angle-.81*close
-    local tx,ty=polar(x,y,225*u,a)
     out={}
-    vector(arc(x,y,227*u,a-.22,a+.22,3*u),red,41,3.8)
-    vector(arc(x,y,226*u,a-.22,a+.22,1.6*u),hot)
-    ecg(tx,ty,a,u,red,1+min(.42,abs(d)*.7))
-    if m.page=='main' and m.selected then
-        vector(arc(x,y,138*u,a-.18,a+.18,2*u),hot)
+    if m.selected then
+        local tone=m.rows[m.selected].key=='quit' and brass or red
+        local radius=(m.page=='main' and 220 or 225)*u
+        local tx,ty=polar(x,y,radius,a)
+        if minimal then
+            vector(disc(tx,ty,4*u),tone,30,4*u)
+            vector(disc(tx,ty,2.4*u),fg)
+        else
+            ecg(tx,ty,a,.82*u,tone,1+min(.42,abs(d)*.7))
+        end
     end
-    local glass,hand=m.still,concat(out,'\n')..'\n'..m.readout
+    local glass,hand=m.still,concat(out,'\n')
     if opening<1 or close>0 then
         local b=267*u
         local width=b*(1-smooth((close-.35)/.65))
@@ -745,18 +714,20 @@ local function barFace()
     end
     shade[#shade+1]=pt(W,H)
     vector(shade,bg,28)
-    local cuts={}
-    local divisions=clamp(round(half/48)*10,30,200)
-    for i=0,divisions do
-        local t=i/divisions
-        local x=left+2*half*t
-        local y=railY(t)
-        cuts[#cuts+1]=line(x,y-5,x,y-(i%10==0 and 19 or i%5==0 and 14 or 9),i%10==0 and 1.65 or 1)
+    if not minimal then
+        local cuts={}
+        local divisions=clamp(round(half/48)*10,30,200)
+        for i=0,divisions do
+            local t=i/divisions
+            local x=left+2*half*t
+            local y=railY(t)
+            cuts[#cuts+1]=line(x,y-5,x,y-(i%10==0 and 19 or i%5==0 and 14 or 9),i%10==0 and 1.65 or 1)
+        end
+        vector(cuts,dim,74)
     end
-    vector(cuts,dim,74)
     timeline=curve(-1,2.25)
     vector(timeline,red,112)
-    vector(curve(5,1),hot,160)
+    if not minimal then vector(curve(5,1),hot,160) end
     if half>252 then
         local name=cfg.title~='' and cfg.title or 'TAKT'
         local size=clamp((2*half-344)/(.65*max(1,#name)),19,34)
@@ -940,6 +911,7 @@ local function applyStyle(style)
     if not style then return end
     local previous=R
     classic=style.design=='classic'
+    minimal=style.uiMode=='minimal'
     dpi=clamp(tonumber(style.uiScale) or 100,60,110)/100
     cfg.reduced=style.reduced
     applyInks(style.inks)

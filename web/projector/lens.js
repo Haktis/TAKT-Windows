@@ -77,6 +77,7 @@ function displayType(str, x, y, height, width, color = '#f1f3f4') {
 function aperture(i = 0) {
   // One etched arch. The pale notch is the requirement, the hand is the test.
   lensStroke(216, sweepStart, sweepEnd, '#9b5146', 1.25);
+  if (g.minimal) return;
   for (let n = 0; n <= 32; n++) {
     const a = needle(n / 32);
     const major = n % 8 === 0;

@@ -112,7 +112,7 @@ func (a *App) routes() http.Handler {
 			Prefs Preferences `json:"prefs"`
 		}
 		display := a.db.prefs("")
-		v.Prefs = Preferences{Design: display.Design, UIScale: display.UIScale, Curvature: display.Curvature}
+		v.Prefs = Preferences{Design: display.Design, UIMode: display.UIMode, UIScale: display.UIScale, Curvature: display.Curvature}
 		if readBody(w, r, &v) {
 			if v.Reset && v.ID != "" {
 				_, err := a.db.Exec("DELETE FROM preferences WHERE key=?", v.ID)

@@ -136,9 +136,10 @@ func validPhosphor(s string) bool {
 	return s == "" || ok
 }
 func (d *Store) setPrefs(key string, p Preferences) error {
-	if !oneOf(p.Design, "classic", "projector") || p.UIScale < 60 || p.UIScale > 110 || p.UIScale%5 != 0 ||
+	if !oneOf(p.Design, "classic", "projector") || !oneOf(p.UIMode, "", "minimal", "ballistic") ||
+		p.UIScale < 60 || p.UIScale > 110 || p.UIScale%5 != 0 ||
 		p.Curvature < 25 || p.Curvature > 135 || p.Curvature%5 != 0 {
-		return errors.New("Check the interface scale and curvature")
+		return errors.New("Check the interface mode, scale and curvature")
 	}
 	if len(key) > 128 || len(p.Audio) > 64 || len(p.Dub) > 128 || len(p.Group) > 128 || len(p.Sub) > 64 ||
 		!validPhosphor(p.Phosphor) ||

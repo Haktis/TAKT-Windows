@@ -76,6 +76,7 @@ func TestWindowsUpgrade(t *testing.T) {
 	}
 	p := defaults()
 	p.Design = "classic"
+	p.UIMode = "minimal"
 	p.Curvature = 75
 	p.UIScale = 80
 	if err = db.setPrefs("", p); err != nil {

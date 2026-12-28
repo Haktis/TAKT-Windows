@@ -140,7 +140,7 @@ function filterStrip(L) {
         r = 87;
       for (let j = Math.floor(p) - 1; j <= Math.ceil(p) + 1; j++) {
         const phase = (j - p) * pitch;
-        for (let k = 6; k <= 16; k++) {
+        for (let k = 6; !g.minimal && k <= 16; k++) {
           const angle = phase + (k * pitch) / 22;
           if (abs(angle) >= 1.52) continue;
           const facing = cos(angle),
@@ -330,6 +330,7 @@ function rowLabels(L, f) {
     const angle = a - (y - 477) / R;
     const bright = Math.exp(-delta * delta * 4.4);
     const selected = abs(delta) < 0.47;
+    if (g.minimal && !selected) continue;
     const r = selected ? R - 40 : R + 60;
     radLabel(
       z2(row + 1),

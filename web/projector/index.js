@@ -2,6 +2,7 @@ import { get, post, streamSources, upload } from '../src/lib/api';
 import { createDiscovery, mergeEvidence, withListing, withFileHints } from '../src/lib/sourceScan';
 import { seedCount, requirement } from '../src/lib/streamFit';
 import { episodic, filename, language, titleMeta } from '../src/lib/types';
+import { pulse, tracePath } from '../src/lib/trace';
 import glass from './glass.frag?raw';
 import diaphragm from './diaphragm.frag?raw';
 import nativeStocks from './stocks.json';

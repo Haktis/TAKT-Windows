@@ -1,20 +1,37 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { replaceState } from '$app/navigation';
   import projectorCSS from '../../projector/screen.css?url';
   import { get, post } from '../lib/api';
   import type { Prefs } from '../lib/types';
+  import InterfaceChoice from './InterfaceChoice.svelte';
   let advanced = $state(false);
   let classic = $state(false);
+  let choosing = $state<Prefs | null>(null);
   onMount(() => {
     void start();
   });
+  async function choose(style: 'minimal' | 'ballistic' | 'classic') {
+    const design = style === 'classic' ? 'classic' : 'projector';
+    const uiMode = style === 'classic' ? 'ballistic' : style;
+    const saved = await post<Prefs>('preferences', {
+      id: '',
+      prefs: { ...choosing, design, uiMode }
+    });
+    choosing = null;
+    await launch(saved.design);
+  }
   async function start() {
     const params = new URLSearchParams(location.search);
     advanced = params.has('advanced');
     if (advanced) return;
     if (params.get('view') !== 'proxy') {
       const prefs = await get<Prefs>('preferences').catch(() => null);
+      if (prefs && !prefs.uiMode) {
+        if (params.has('classic') || params.has('projector')) replaceState('/', {});
+        choosing = prefs;
+        return;
+      }
       const design = params.has('classic')
         ? 'classic'
         : params.has('projector')
@@ -24,9 +41,20 @@
         await post('preferences', { id: '', prefs: { ...prefs, design } }).catch(() => null);
       }
       if (params.has('projector')) replaceState('/', {});
-      classic = design === 'classic';
-      if (classic) return;
+      return launch(design);
     }
+    return launch('projector');
+  }
+  async function launch(design: Prefs['design']) {
+    if (design === 'classic') {
+      // The portable setup dialog lives in Projector and reloads the saved design on submit.
+      const state = await get<{ setup: boolean }>('portable').catch(() => null);
+      if (!state?.setup) {
+        classic = true;
+        return;
+      }
+    }
+    await tick();
     void import('../../projector/index.js').catch(() => (advanced = true));
   }
 </script>
@@ -35,7 +63,9 @@
   {#if !classic && !advanced}<link rel="stylesheet" href={projectorCSS} />{/if}
 </svelte:head>
 
-{#if classic}
+{#if choosing}
+  <InterfaceChoice {choose} reduced={!!choosing.reduced} />
+{:else if classic}
   {#await import('../legacy/Classic.svelte') then app}
     <app.default />
   {/await}

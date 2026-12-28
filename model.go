@@ -85,6 +85,7 @@ type Controls struct {
 }
 type Preferences struct {
 	Design     string `json:"design"`
+	UIMode     string `json:"uiMode"` // Empty until the first interface choice, including pre-mode profiles.
 	UIScale    int    `json:"uiScale"`
 	Curvature  int    `json:"curvature"`
 	Phosphor   string `json:"phosphor,omitempty"`

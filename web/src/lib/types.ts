@@ -198,6 +198,7 @@ export type Batch = {
 export type Prefs = {
   design?: 'classic' | 'projector';
   uiScale?: number;
+  uiMode?: '' | 'ballistic' | 'minimal';
   curvature?: number;
   phosphor?: string;
   audio: string;

@@ -196,6 +196,9 @@ export type Batch = {
   tracker?: string;
 };
 export type Prefs = {
+  design?: 'classic' | 'projector';
+  uiScale?: number;
+  curvature?: number;
   phosphor?: string;
   audio: string;
   dub: string;

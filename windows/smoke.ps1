@@ -74,6 +74,8 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Loopback peer test failed' }
     $fresh = Start-Desktop
     if (!$fresh.portable -or !$fresh.setup) { throw 'Expected initial network setup' }
+    $notes = Invoke-WebRequest "$base/changelog" -NoProxy -TimeoutSec 5
+    if (!$notes.Content.Contains('DPI Scale')) { throw 'Missing changelog' }
     $page = Invoke-WebRequest "$base/" -NoProxy -TimeoutSec 5
     if ($page.StatusCode -ne 200 -or $page.Content -notmatch 'TAKT') { throw 'Missing embedded interface' }
     $second = Start-Process -PassThru -FilePath $exe -ArgumentList '--no-open'
@@ -95,6 +97,10 @@ try {
     Wait-Services 'direct'
     Close-Desktop
     Write-Host 'Tray, duplicate launch, proxy, settings persistence, direct mode and helper shutdown passed'
+    if (Test-Path .\TAKT-check.exe) {
+        & .\TAKT-check.exe '-test.run' '^TestWindowsUpgrade$' '-test.v' '-test.timeout' 200s
+        if ($LASTEXITCODE -ne 0) { throw 'Upgrade or recovery test failed' }
+    }
 } finally {
     if ($process -and !$process.HasExited) { $process.Kill($true); $process.WaitForExit(5000) | Out-Null }
     if (Test-Path $root) { Remove-Item -Recurse -Force -LiteralPath $root }

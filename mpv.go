@@ -46,7 +46,11 @@ func writeOSDFonts(dir string) error {
 	if err != nil {
 		return err
 	}
-	for _, name := range fonts {
+	classic, err := fs.Glob(site, "web/build/_app/immutable/assets/jetbrains-mono-*.woff2")
+	if err != nil {
+		return err
+	}
+	for _, name := range append(fonts, classic...) {
 		data, err := site.ReadFile(name)
 		if err != nil {
 			return err
@@ -249,14 +253,32 @@ func pickTrack(list []Track, kind string, saved *Track, p Preferences) int {
 	}
 	return id
 }
+func (j *job) playerStyle() map[string]any {
+	profile := j.db.prefs("")
+	var inks map[string]string
+	if profile.Design == "classic" {
+		t, _ := j.themes.snapshot()
+		inks = t.colors()
+		inks["index"] = t.Contact
+	} else {
+		inks = playerInks(j.cfg.themeDir, profile.Phosphor)
+	}
+	return map[string]any{"design": profile.Design, "uiScale": profile.UIScale,
+		"reduced": profile.Reduced, "inks": inks}
+}
+
+func (j *job) updatePlayerStyle(p *player) {
+	b, _ := json.Marshal(j.playerStyle())
+	p.send(0, "script-message", "takt-style", string(b))
+}
+
 func (j *job) setupPlayer(p *player, item *Item) {
 	entries := make([]map[string]any, 0, len(item.Files))
 	for _, f := range item.Files {
 		entries = append(entries, map[string]any{"id": f.ID, "name": filepath.Base(f.Path), "season": f.Season, "episode": f.Episode, "extra": f.Extra})
 	}
-	profile := j.db.prefs("")
 	b, _ := json.Marshal(map[string]any{
-		"reduced": profile.Reduced, "inks": playerInks(j.cfg.themeDir, profile.Phosphor),
+		"style":    j.playerStyle(),
 		"controls": item.Controls, "canImport": havePicker(),
 		"files": entries, "current": item.File.ID, "title": item.Title.Name,
 	})

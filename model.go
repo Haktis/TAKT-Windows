@@ -84,6 +84,9 @@ type Controls struct {
 	AudioDelay float64 `json:"audioDelay"`
 }
 type Preferences struct {
+	Design     string `json:"design"`
+	UIScale    int    `json:"uiScale"`
+	Curvature  int    `json:"curvature"`
 	Phosphor   string `json:"phosphor,omitempty"`
 	Reduced    bool   `json:"reduced"`
 	Audio      string `json:"audio"`
@@ -100,7 +103,7 @@ type Preferences struct {
 }
 
 func defaults() Preferences {
-	return Preferences{Phosphor: "original", Wide: true, Packs: true, Autoplay: true, Language: "en", Scale: "Fit", Compressor: "Off"}
+	return Preferences{Design: "projector", UIScale: 100, Curvature: 100, Phosphor: "original", Wide: true, Packs: true, Autoplay: true, Language: "en", Scale: "Fit", Compressor: "Off"}
 }
 
 type Item struct {

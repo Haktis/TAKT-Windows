@@ -148,7 +148,7 @@ func (a *App) portableStatus(w http.ResponseWriter, r *http.Request) {
 	if u != nil {
 		display = u.Scheme + "://" + u.Host
 	}
-	send(w, map[string]any{"portable": true, "setup": setup, "address": display})
+	send(w, map[string]any{"portable": true, "setup": setup, "address": display, "version": currentVersion()})
 }
 func (a *App) savePortable(w http.ResponseWriter, r *http.Request) {
 	var input proxyInput

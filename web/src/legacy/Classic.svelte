@@ -12,7 +12,7 @@
   import Sources from './Sources.svelte';
   import Inspector from './Inspector.svelte';
   import Settings from './Settings.svelte';
-  import './style.css';
+  import classicCSS from './style.css?url';
 
   type Page = 'home' | 'search' | 'popular' | 'history' | 'settings';
   let page = $state<Page>('home'),
@@ -321,7 +321,8 @@
   ondragover={(e) => e.preventDefault()}
   ondrop={drop}
 />
-<div class={['console', { reduced }]}>
+<svelte:head><link rel="stylesheet" href={classicCSS} /></svelte:head>
+<div class={['console', { reduced }]} style:--ui-dpi={(prefs.uiScale || 100) / 100}>
   <header>
     <nav aria-label="Primary">
       <button class="brand" disabled={playing} onclick={() => show('home')} aria-label="TAKT home">
@@ -350,7 +351,7 @@
       </button>
     </nav>
     <nav aria-label="Local controls">
-      <button aria-label="Projector" onclick={() => location.assign('/')}>[◉]</button>
+      <button aria-label="Projector" onclick={() => location.assign('/?projector')}>[◉]</button>
       <button class="upload" disabled={playing} onclick={() => picker.click()}>
         [OPEN TORRENT]
       </button>

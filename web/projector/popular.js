@@ -303,7 +303,7 @@ function punchMarks(row, cy) {
       const tint = saved ? palette.bone : palette.peach;
       pen.fillStyle = saved ? palette.bone : palette.dark;
       pen.shadowColor = saved ? palette.hot : palette.ember;
-      pen.shadowBlur = (9 * ink.height) / 900;
+      pen.shadowBlur = (9 * ink.height) / g.h;
       pen.strokeStyle = tint;
       pen.lineWidth = 1.65;
       pen.beginPath();
@@ -375,7 +375,7 @@ function engravePopular(f) {
         pen.rotate(a);
         pen.globalAlpha *= smooth(0, 1.3, 7.3 * popular.charge - abs(j));
         stamp('charge', 0, 0, 28, 21, () => {
-          pen.shadowBlur = (6 * ink.height) / 900;
+          pen.shadowBlur = (6 * ink.height) / g.h;
           pen.shadowColor = palette.hot;
           pen.fillStyle = palette.bone;
           pen.fillRect(-4, -2, 8, 4);

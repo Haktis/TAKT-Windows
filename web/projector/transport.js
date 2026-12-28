@@ -29,7 +29,7 @@ function textMark(s, x, y, size, color = palette.bone, alpha = 1, align = 'cente
   pen.fillStyle = color;
   if (bloom) {
     pen.shadowColor = color;
-    pen.shadowBlur = (bloom * ink.height) / 900;
+    pen.shadowBlur = (bloom * ink.height) / g.h;
   }
   pen.fillText(String(s), x, y + size * 0.35);
   pen.restore();
@@ -52,7 +52,7 @@ function radialPoint(cx, cy, r, angle) {
 }
 function radLabel(t, cx, cy, r, a, angle, size, color, alpha) {
   const [x, y] = radialPoint(cx, cy, r, a);
-  if (abs(x) > g.w * 0.5 + 22 || y < -12 || y > 913) return;
+  if (abs(x) > g.w * 0.5 + 22 || y < -12 - g.pad || y > 913 + g.pad) return;
   pen.save();
   pen.translate(x, y);
   pen.rotate(angle);
@@ -170,7 +170,7 @@ function runliner() {
 // Static artwork is typeset and illuminated once, including at the user's
 // display scale. A bounded cache keeps a long list independent of library size.
 const plates = new Map();
-function stamp(id, x, y, w, h, paint, zoom = ink.height / 900, mask, phase) {
+function stamp(id, x, y, w, h, paint, zoom = ink.height / g.h, mask, phase) {
   let pic = plates.get(id);
   if (!pic) {
     pic = document.createElement('canvas');
@@ -561,8 +561,8 @@ function layerGeometry(section = rack.section) {
     section
   };
 }
-function latch() {
-  return 325 + cut(rack.drums[0].pos, 0, 3) * 40;
+function latch(at = rack.drums[0].pos) {
+  return Math.min(445, 325 - g.extra + Math.max(0, at) * 40);
 }
 function advanceMechanism(dt, f) {
   const reduced = preferred.matches;

@@ -20,7 +20,7 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - name: Fetch and verify release assets
@@ -39,7 +39,11 @@ jobs:
             if ((Get-FileHash $file -Algorithm SHA256).Hash -ne $digest) { throw "Unexpected SHA-256 for $file" }
           }
           Get-VerifiedAsset 'TAKT-Windows-x64.zip' $env:ARCHIVE_SHA
-          if ($env:CHECKER_SHA) { Get-VerifiedAsset 'TAKT-check.exe' $env:CHECKER_SHA }
+          if ($env:CHECKER_SHA) {
+            Get-VerifiedAsset 'TAKT-check.exe' $env:CHECKER_SHA
+            gh release download $env:RELEASE --repo $env:GITHUB_REPOSITORY --pattern 'TAKT-Windows-x64.zip.sig'
+            if ($LASTEXITCODE -ne 0) { throw 'Missing update signature' }
+          }
       - name: Exercise extracted app on Windows
         shell: pwsh
         run: ./windows/smoke.ps1

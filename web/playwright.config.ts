@@ -9,11 +9,13 @@ export default defineConfig({
   workers: 1,
   reporter: 'list',
   webServer: {
-    command: process.platform === 'win32'
-      ? 'cd .. && go test -run ^TestOfflineUI$ -timeout 15m'
-      : 'bash tests/serve',
+    command:
+      process.platform === 'win32'
+        ? 'cd .. && go test -run ^TestOfflineUI$ -timeout 15m'
+        : 'bash tests/serve',
     env: { TAKT_WEB_FIXTURE: '1' },
     url: baseURL + '/api/session',
-    gracefulShutdown: process.platform === 'win32' ? undefined : { signal: 'SIGTERM', timeout: 4500 }
+    gracefulShutdown:
+      process.platform === 'win32' ? undefined : { signal: 'SIGTERM', timeout: 4500 }
   }
 });

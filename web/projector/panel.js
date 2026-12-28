@@ -54,17 +54,17 @@ function layoutUtility() {
   b.setAttribute('aria-label', adjust.on ? 'Return' : 'Settings');
   Object.assign(b.style, {
     left: 50 + (grip.x / g.w) * 100 + '%',
-    top: grip.y / 9 + '%',
+    top: screenY(grip.y),
     width: (124 / g.w) * 100 + '%',
-    height: '6%'
+    height: screenHeight(54)
   });
   r.hidden = rack.on || deep || adjust.on || slot === 1 || !showId;
   r.setAttribute('aria-label', 'Resume ' + displayTitle(showId));
   Object.assign(r.style, {
     left: '50%',
-    top: '57%',
+    top: screenY(513),
     width: Math.min(0.83, 633 / g.w) * 100 + '%',
-    height: '7.8%'
+    height: screenHeight(70)
   });
   $('#find').hidden = adjust.on || rack.on;
   $('#load').hidden = adjust.on || (rack.on && !rack.section);

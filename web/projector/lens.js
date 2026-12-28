@@ -197,7 +197,7 @@ function drawLens(f, L) {
   if (fade > 0.002) {
     if (!L.section) {
       searchRing(f.ringFlash || 0);
-      stamp('scale', 0, 0, 560, 550, aperture, Math.max(1, (src * ink.height) / 900));
+      stamp('scale', 0, 0, 560, 550, aperture, Math.max(1, (src * ink.height) / g.h));
       const reference = needle(q.minimum / 160);
       lensGuide(reference, 200, 234, '#ffb292', 1.85);
       pointer(...radialPoint(0, 0, 211, reference), reference, 8.5, '#ffcb9c');

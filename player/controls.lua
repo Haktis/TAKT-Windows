@@ -23,6 +23,7 @@ local function text(s,n)
 end
 local c = {volume=100,scale='Fit',zoom=0,compressor='Off',subDelay=0,subScale=1,subPos=100,audioDelay=0,restyle=false}
 local cfg, ready = {files={}}, false
+local classic, dpi = false, 1
 local menu, disappearing, timer
 local message, untilMessage, untilBar = '',0,0
 local lastX,lastY = -100,-100
@@ -194,7 +195,7 @@ local function rowHalfWidth(y) return math.sqrt(212^2-y*y)-17 end
 local function screen()
     local w,h=mp.get_osd_size()
     if not w or w<2 or not h or h<2 then return false end
-    R=clamp(h/960,.56,1.8)
+    R=clamp(h/960,.56,1.8)*dpi
     W,H=round(w/R), round(h/R)
     return true
 end
@@ -203,17 +204,34 @@ local function mouse()
     return (x or 0)/R,(y or 0)/R
 end
 local function place(m)
+    m.still=nil
+    if classic then
+        local main=m.page=='main'
+        m.count=min(10,#m.rows-(main and 0 or 1))
+        m.top=main and 1 or clamp(m.top,2,max(2,#m.rows-m.count+1))
+        m.half=34+18*m.count
+        m.u=min(1,(W-16)/488,(H-16)/(2*m.half))
+        m.x=clamp(m.x,246*m.u,W-246*m.u)
+        m.y=clamp(m.y,m.half*m.u,H-m.half*m.u)
+        return
+    end
     m.u=min(1,(W-16)/536,(H-16)/536)
     local edge=267*m.u
     m.x,m.y=clamp(m.x,edge,W-edge),clamp(m.y,edge,H-edge)
     m.count=min(7,#m.rows-1)
     m.top=clamp(m.top,2,max(2,#m.rows-m.count+1))
     m.first=11-(m.count-1)*21
-    m.still=nil
 end
 local function hover(m)
     local x,y=mouse()
     x,y=(x-m.x)/m.u,(y-m.y)/m.u
+    if classic then
+        if abs(x)>244 or abs(y)>m.half then return nil end
+        local at=floor((y+m.half-53)/36)
+        if at<0 and m.page~='main' then return 1 end
+        if at>=0 and at<m.count then return m.top+at end
+        return nil
+    end
     local rr=x*x+y*y
     if rr>265^2 then return nil end
     if m.page=='main' then
@@ -306,7 +324,9 @@ choose=function(r,pointerRow)
     else
         local x=mouse()
         local middle=menu.x
-        if k=='syncAudio' then
+        if classic then
+            middle=middle+185*menu.u
+        elseif k=='syncAudio' then
             middle=polar(menu.x,menu.y,174*menu.u,sector(menu,pointerRow))
         elseif k=='align' then
             -- The two marks are right-justified in this row.
@@ -319,7 +339,7 @@ end
 
 -- The index travels along the lower edge of the same large drum.
 local function span() return min(1000,W*.435) end
-local function railY(t) return H-103+37*(2*t-1)^2 end
+local function railY(t) return classic and H-56 or H-103+37*(2*t-1)^2 end
 local function rail()
     if menu or clock()>=untilBar then return end
     local x,y=mouse()
@@ -347,7 +367,7 @@ end
 local function click()
     if menu then
         local i=hover(menu)
-        if not i and menu.page=='main' then
+        if not classic and not i and menu.page=='main' then
             local x,y=mouse()
             if (x-menu.x)^2+(y-menu.y)^2<(116*menu.u)^2 then toggle() end
         end
@@ -590,11 +610,61 @@ local function clipEvent(data,x,y,w,h)
     local tag=format('\\clip(%d,%d,%d,%d)',round(x-w),round(y-h),round(x+w),round(y+h))
     return (data:gsub('{\\an','{'..tag..'\\an'))
 end
+-- The original library's text columns, bracketed actions and folding panel.
+-- Both surfaces use the same row model, key bindings and track selection.
+local terminal='JetBrains Mono'
+local function listFace(m)
+    local x,y,u=m.x,m.y,m.u
+    local top=y-m.half*u
+    local left,right=x-244*u,x+244*u
+    local main=m.page=='main'
+    out={}
+    vector(line(left,y,right,y,2*m.half*u),bg,9)
+    vector(line(left,top,right,top,2*u),red)
+    vector(line(left,top+45*u,right,top+45*u,u),dim,105)
+    local title=main and cfg.title or m.rows[1].label
+    label(left+17*u,top+23*u,text(title or 'TAKT',28),fg,20*u,4,terminal)
+    local tag=main and '[TAKT]' or '[BACK]'
+    label(right-17*u,top+23*u,tag,m.selected==1 and not main and hot or red,18*u,6,terminal)
+    for j=0,m.count-1 do
+        local i=j+m.top
+        local row=m.rows[i]
+        local cy=top+(71+36*j)*u
+        local focus=m.selected==i
+        if focus then
+            vector(line(left+u,cy,right-u,cy,35*u),panelInk)
+            vector(line(left+2*u,cy-17*u,left+2*u,cy+17*u,3*u),hot)
+        end
+        local value=row.value
+        if row.key=='syncAudio' or row.key=='align' then value='[−]  [+]' end
+        local mark=row.active and '[x]' or focus and '[>]' or string.format('%02d',i-(main and 0 or 1))
+        label(left+17*u,cy,mark,(focus or row.active) and hot or dim,16*u,4,terminal)
+        label(left+65*u,cy,text(row.label,value and 18 or 34),focus and hot or fg,19*u,4,terminal)
+        if value then label(right-18*u,cy,text(value,18),focus and fg or hot,17*u,6,terminal) end
+    end
+    if #m.rows-1>m.count then
+        local pitch=m.count*36*u/(#m.rows-1)
+        local a=top+53*u+(m.top-2)*pitch
+        vector(line(right-3*u,a,right-3*u,a+m.count*pitch,2*u),red)
+    end
+    return concat(out,'\n')
+end
 local function paintMenu(m,now)
     local x,y,u=m.x,m.y,m.u
     local opening=cfg.reduced and 1 or clamp((now-m.start)/(m.switch and .145 or .215),0,1)
     local close=m.shut and (cfg.reduced and 1 or clamp((now-m.shut)/.145,0,1)) or 0
     if close==1 then disappearing=nil;present(plate);present(dial);return false end
+    if classic then
+        m.still=m.still or listFace(m)
+        local face=m.still
+        if opening<1 or close>0 then
+            local f=ease(opening)*(1-close)
+            face=clipEvent(face,x,y,248*u*min(1,3*f),m.half*u*max(.008,smooth((f-.28)/.72)))
+        end
+        present(plate,face)
+        present(dial)
+        return opening<1 or m.shut
+    end
     if not m.still then
         m.still=engraved(m)
         out={}
@@ -639,6 +709,23 @@ end
 local function barFace()
     local half=span()
     local left=W/2-half
+    if classic then
+        out={}
+        vector(line(0,H-52,W,H-52,104),bg,14)
+        vector(line(0,H-104,W,H-104,1),red)
+        label(left,H-81,'[TAKT]',hot,19,4,terminal)
+        if half>210 then
+            label(left+102,H-81,text(cfg.title,floor((half*2-206)/12)),fg,20,4,terminal)
+        end
+        label(W-left,H-81,get('mute') and '[MUTE]' or c.volume..'%',hot,19,6,terminal)
+        if half>415 then
+            local details='[AUDIO] '..text(trackLabel('audio'),20)..'    [SUB] '..text(trackLabel('sub'),20)
+            label(W/2,H-26,details,fg,17,5,terminal)
+        end
+        timeline=line(left,H-56,W-left,H-56,2)
+        vector(timeline,dim,74)
+        return concat(out,'\n')
+    end
     local function curve(offset,height)
         local path={'m',pt(left,railY(0)+offset),'l'}
         for i=1,64 do path[#path+1]=pt(left+2*half*i/64,railY(i/64)+offset) end
@@ -699,17 +786,23 @@ local function paintBar(now)
         vector(timeline,hot)
         out[1]=clipEvent(out[1],(x+left)/2,H-80,(x-left)/2,80)
     end
-    local beat=cfg.reduced and 1 or .88+.44*math.exp(-((now%1.56-.25)/.116)^2)
-    ecg(x,y,atan(74*(2*played-1),half),1.08,red,beat)
-    label(left,H-43,human(pos),fg,21,4,mono,1)
-    label(W-left,H-43,human(duration),fg,21,6,mono,1)
+    if classic then
+        vector(line(x,y-7,x,y+7,4),hot)
+        label(left,H-26,human(pos),fg,19,4,terminal)
+        label(W-left,H-26,human(duration),fg,19,6,terminal)
+    else
+        local beat=cfg.reduced and 1 or .88+.44*math.exp(-((now%1.56-.25)/.116)^2)
+        ecg(x,y,atan(74*(2*played-1),half),1.08,red,beat)
+        label(left,H-43,human(pos),fg,21,4,mono,1)
+        label(W-left,H-43,human(duration),fg,21,6,mono,1)
+    end
     if at then
         local tx=left+2*half*at
         local ty=railY(at)
         vector(line(tx,ty-31,tx,ty+10,1.4),brass)
-        vector(disc(tx,ty,3.2),brass)
+        if not classic then vector(disc(tx,ty,3.2),brass) end
         local cx=clamp(tx,66,W-66)
-        label(cx,ty-49,human(at*duration),brass,22,5,mono,1.1,bg)
+        label(cx,ty-49,human(at*duration),brass,22,5,classic and terminal or mono,1.1,bg)
     end
     present(dial,concat(out,'\n'))
 end
@@ -843,9 +936,28 @@ local bindings={
 for key,fn in pairs(bindings) do
     mp.add_forced_key_binding(key,'takt-'..key,fn,{repeatable=key=='LEFT' or key=='RIGHT' or key=='UP' or key=='DOWN'})
 end
+local function applyStyle(style)
+    if not style then return end
+    local previous=R
+    classic=style.design=='classic'
+    dpi=clamp(tonumber(style.uiScale) or 100,60,110)/100
+    cfg.reduced=style.reduced
+    applyInks(style.inks)
+    notification,disappearing=nil,nil
+    if screen() and menu then
+        menu.x,menu.y=menu.x*previous/R,menu.y*previous/R
+        place(menu)
+        if menu.selected and menu.page~='main' then
+            menu.top=clamp(menu.top,menu.selected-menu.count+1,max(2,menu.selected))
+            place(menu)
+        end
+    end
+    invalidate()
+end
+mp.register_script_message('takt-style',function(payload) applyStyle(utils.parse_json(payload)) end)
 mp.register_script_message('takt-init',function(payload)
     local data=utils.parse_json(payload)
-    if data then cfg=data;applyInks(data.inks);c=data.controls;c.crop=c.crop or '';store() end
+    if data then cfg=data;applyStyle(data.style or data);c=data.controls;c.crop=c.crop or '';store() end
 end)
 mp.register_script_message('takt-ready',function()
     picture();audio();subtitles()

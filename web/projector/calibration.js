@@ -28,10 +28,10 @@ function benchTitle(str, x, y, height, limit, glow = 8, gap = 0.146) {
   pen.fillStyle = palette.bone;
   for (const letter of run.letters) {
     pen.shadowColor = opacity(palette.hot, 0.64);
-    pen.shadowBlur = (glow * ink.height) / 900;
+    pen.shadowBlur = (glow * ink.height) / g.h;
     pen.fillText(letter.char, letter.x, run.height * 0.5);
     pen.shadowColor = palette.peach;
-    pen.shadowBlur = (2.2 * ink.height) / 900;
+    pen.shadowBlur = (2.2 * ink.height) / g.h;
     pen.fillText(letter.char, letter.x, run.height * 0.5);
   }
   pen.restore();
@@ -121,7 +121,7 @@ function drawSetting(k, lit, hot, roll = 0) {
     }
     const xx = x + (active ? 15 : -19) + (active ? -34 : 34) * roll;
     pen.shadowColor = palette.hot;
-    pen.shadowBlur = (8 * ink.height) / 900;
+    pen.shadowBlur = (8 * ink.height) / g.h;
     pen.fillStyle = active ? palette.bone : palette.mid;
     pen.fillRect(xx - 1.6, -10, 3.2, 20);
     return;
@@ -186,7 +186,7 @@ function sideBank(f) {
         255,
         86,
         () => drawSetting(k, lit, hot),
-        Math.max(1.48, (ink.height / 900) * 1.1)
+        Math.max(1.48, (ink.height / g.h) * 1.1)
       );
     pen.restore();
   }
@@ -233,7 +233,7 @@ function irisScale(f) {
     537,
     537,
     () => graduation(n),
-    Math.max(1.36, (ink.height / 900) * 1.1)
+    Math.max(1.36, (ink.height / g.h) * 1.1)
   );
   pen.rotate(angle);
   stamp('witness', 0, -220, 44, 74, () => {
@@ -587,6 +587,44 @@ function instrument(f) {
     choice = settingName(k);
   let reading = setDefs[k][0];
   switch (k) {
+    case 'uiScale':
+    case 'curvature': {
+      // Reconstruct the loaded aperture, including the actual two radii.
+      const ratio = Math.min(248 / g.w, 145 / g.h);
+      const width = g.w * ratio,
+        height = g.h * ratio;
+      pen.save();
+      pen.translate(0, -31);
+      stroke((c) => c.rect(-width / 2, -height / 2, width, height), '#713437', 1);
+      pen.beginPath();
+      pen.rect(-width / 2, -height / 2, width, height);
+      pen.clip();
+      for (const [radius, y] of [
+        [g.r, 116],
+        [g.r2, g.mid]
+      ]) {
+        const cy = (y + radius - 450) * ratio;
+        const arc = radius * ratio;
+        const theta = Math.asin(Math.min(1, width / (2 * arc)));
+        stroke((c) => c.arc(0, cy, arc, -pi / 2 - theta, -pi / 2 + theta), palette.hot, 1.5, 4);
+        for (let i = -10; i <= 10; i++) {
+          const a = (i * theta) / 10;
+          stroke(
+            (c) => {
+              c.moveTo(...radialPoint(0, cy, arc + 1, a));
+              c.lineTo(...radialPoint(0, cy, arc + (i % 5 === 0 ? 8 : 4), a));
+            },
+            palette.peach,
+            1
+          );
+        }
+      }
+      textMark('T A K T', 0, -2, Math.max(10, 110 * ratio), palette.bone);
+      pen.restore();
+      reading =
+        k === 'uiScale' ? Math.round(g.w) + ' × ' + Math.round(g.h) : 'R   ' + Math.round(g.r);
+      break;
+    }
     case 'colour':
       reading = phosphorInk();
       break;

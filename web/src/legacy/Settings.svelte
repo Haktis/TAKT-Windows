@@ -13,6 +13,7 @@
   let p = $state<Prefs>(untrack(() => ({ ...prefs }))),
     status = $state<Status>();
   let routing = $state(false);
+  let portable = $state(false);
   let error = $state(''),
     done = $state(false);
   async function services() {
@@ -35,6 +36,9 @@
   }
   onMount(() => {
     void services();
+    void get<{ portable: boolean }>('portable')
+      .then((v) => (portable = v.portable))
+      .catch(() => {});
   });
 </script>
 
@@ -53,6 +57,7 @@
       <button class="end" onclick={services}>[REFRESH]</button>
     {:else}
       {#if status?.network}<button onclick={() => (routing = true)}>[NETWORK]</button>{/if}
+      {#if portable}<a href="/?view=proxy" data-sveltekit-reload>[PROXY]</a>{/if}
       <button class="primary end" onclick={submit}>{done ? '[SAVED]' : '[SAVE]'}</button>
     {/if}
   </div>
@@ -108,6 +113,14 @@
           >
             1080p
           </option><option value="720">720p</option>
+        </select>
+      </label>
+      <label>
+        DPI scale
+        <select bind:value={p.uiScale} onchange={() => (done = false)}>
+          {#each Array.from({ length: 11 }, (_, i) => 60 + i * 5) as scale}
+            <option value={scale}>{scale}%</option>
+          {/each}
         </select>
       </label>
       <div class="row switches">

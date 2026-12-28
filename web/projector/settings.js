@@ -1,8 +1,12 @@
 // The same piece of ribbed glass moves from the top right of the projector
 // to the bottom left of the calibration bench. No fourth navigation label.
 const panels = ['PLAYBACK', 'SOURCES', 'SERVICES'];
+const graduations = (lo, hi) =>
+  Array.from({ length: 1 + (hi - lo) / 5 }, (_, i) => lo + i * 5 + '%');
 const setDefs = {
   colour: ['PHOSPHOR'],
+  uiScale: ['DPI SCALE', ...graduations(60, 110)],
+  curvature: ['CURVATURE', ...graduations(25, 135)],
   picture: ['PICTURE', 'FIT', 'TRIM', 'FILL'],
   compressor: ['COMPRESSOR', 'OFF', 'GENTLE', 'NIGHT'],
   language: ['TMDB', 'ENG', 'RUS'],
@@ -31,8 +35,8 @@ const setDefs = {
 };
 const settingsBanks = [
   [
-    ['colour', 'picture', 'compressor'],
-    ['language', 'autoplay', 'motion']
+    ['colour', 'picture', 'compressor', 'uiScale'],
+    ['language', 'autoplay', 'motion', 'curvature']
   ],
   [
     ['audio', 'sub', 'studio'],
@@ -49,7 +53,9 @@ const settingsBanks = [
 ];
 
 const option = Object.fromEntries(Object.keys(setDefs).map((k) => [k, 0]));
-Object.assign(option, { autoplay: 1, wide: 1, packs: 1 });
+Object.assign(option, { autoplay: 1, wide: 1, packs: 1, uiScale: 8, curvature: 15 });
+const displaySetting = (k) => k === 'uiScale' || k === 'curvature';
+const percentValue = (k) => parseInt(setDefs[k][1 + option[k]], 10);
 const adjust = {
   on: false,
   travel: 0,
@@ -175,7 +181,7 @@ function benchLayout(index = adjust.section) {
   const u = narrow ? cut(w / 680, 0.59, 0.77) : cut(w / 1160, 0.76, 1.08);
   const cy = narrow ? 263 : 393,
     x = Math.min(w * 0.365, 471);
-  const r = Math.max(1070, g.r * 1.25, (w * w) / 1880 + 255);
+  const r = Math.max(1070, g.baseRadius * 1.25, (w * w) / 1880 + 255);
   const spread = Math.min(0.265 * w, 290 * cut(u, 0.79, 1.12));
   const keys = settingsBanks[index];
   const wings = keys.flatMap((list, b) =>
@@ -300,13 +306,15 @@ function changeSetting(k, step) {
     return;
   }
   const n = choiceCount(k),
-    i = mod(readValue(k) + step, n);
+    i = displaySetting(k) ? cut(readValue(k) + step, 0, n - 1) : mod(readValue(k) + step, n);
+  if (displaySetting(k) && i === readValue(k)) return;
   adjust.prior = settingName(k);
   adjust.dir = sign(step);
   delete adjust.custom[k];
   adjust.edit = null;
   if (k === 'audio' || k === 'sub') prefs[Number(k === 'sub')] = i;
   else option[k] = i;
+  if (displaySetting(k)) resize();
   if (k === 'colour') changeStock();
   if (k === 'indexer') routeOptions();
   else if (k === 'search' || k === 'download') saveRoute();
@@ -595,9 +603,9 @@ function setupButtons() {
     v.setAttribute('aria-pressed', String(i === adjust.panel));
     Object.assign(v.style, {
       left: 50 + (100 * t.x) / L.w + '%',
-      top: t.y / 9 + '%',
+      top: screenY(t.y),
       width: ((170 * L.u) / L.w) * 100 + '%',
-      height: '6%',
+      height: screenHeight(54),
       transform: 'translate(-50%,-50%) rotate(' + -t.a + 'rad)'
     });
   });
@@ -606,9 +614,9 @@ function setupButtons() {
   project.setAttribute('aria-label', name + ' ' + settingName(k));
   Object.assign(project.style, {
     left: '50%',
-    top: L.cy / 9 + '%',
+    top: screenY(L.cy),
     width: ((405 * L.u) / L.w) * 100 + '%',
-    height: (405 * L.u) / 9 + '%'
+    height: screenHeight(405 * L.u)
   });
   screenEl.dataset.layer = 'SETTINGS';
   screenEl.dataset.panel = adjust.section === 3 ? 'NETWORK' : panels[adjust.panel];

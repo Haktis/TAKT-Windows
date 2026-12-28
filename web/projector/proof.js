@@ -99,16 +99,16 @@ function makeProof() {
     os = stock.desktop;
     const { w, r2, step, fh } = g,
       r = f.radius,
-      z = canvas.height / 900,
+      z = canvas.height / g.h,
       mid = g.mid + 136 * f.shutter + 290 * f.door;
     const cy = 477 + f.edge + r,
       c2 = mid + r2;
     const angle = f.wind * 0.024 + depth * 0.34,
       mag = 1 + depth * 0.38 + f.breath * 0.017;
     const peak = Math.asin(cut(f.crest / r, -0.92, 0.92)) * r;
-    c.setTransform(z, 0, 0, z, canvas.width / 2, 0);
+    c.setTransform(z, 0, 0, z, canvas.width / 2, z * g.pad);
     c.fillStyle = os?.Base || palette.dark;
-    c.fillRect(-w / 2 - 2, -1, w + 4, 902);
+    c.fillRect(-w / 2 - 2, -g.pad - 1, w + 4, g.h + 2);
     c.translate(f.lean, 0);
     c.save();
     c.translate(0, c2);
@@ -233,7 +233,7 @@ function makeProof() {
       c.save();
       c.globalAlpha = smooth(0.15, 0.96, depth);
       const ar = filmAspect(id);
-      const h = option.picture === 2 ? Math.max(900, w / ar) : Math.min(900, w / ar);
+      const h = option.picture === 2 ? Math.max(g.h, w / ar) : Math.min(g.h, w / ar);
       const dw = h * ar,
         sw = pic.width,
         sh = pic.height;
@@ -398,7 +398,7 @@ function makeProof() {
           c.lineTo(x, y);
           c.lineTo(x, y - i * 16);
         }
-      c.shadowBlur = (10 * canvas.height) / 900;
+      c.shadowBlur = (10 * canvas.height) / g.h;
       c.shadowColor = os?.Accent || '#ff3340';
       c.stroke();
       c.restore();

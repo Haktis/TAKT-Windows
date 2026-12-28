@@ -31,6 +31,7 @@ func desktopInit() {
 	}
 	appRoot = filepath.Dir(exe)
 	_ = windows.SetDllDirectory("")
+	updateStartup()
 }
 func configuration(path string) (Config, error) {
 	data := filepath.Join(appRoot, "data")

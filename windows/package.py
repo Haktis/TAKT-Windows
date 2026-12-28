@@ -89,6 +89,7 @@ def bundle(cache, stage):
     shutil.copy(META / "takt.ico", runtime)
     manual = META / "README.md"
     shutil.copy(manual if manual.is_file() else ROOT / "README.md", stage)
+    shutil.copy(ROOT / "CHANGELOG.md", stage)
     shutil.copy(cache / "TorrServer-windows-amd64.exe", runtime / "TorrServer.exe")
     shutil.copy(cache / "libtorrent-license.txt", licenses)
     shutil.copy(ROOT / "scripts/peer-sampler", sampler)
@@ -142,10 +143,16 @@ def main():
     parser.add_argument("--out",type=Path, default=ROOT / "dist")
     parser.add_argument("--cache",type=Path, default=ROOT / "artifacts")
     parser.add_argument("--built-web",action="store_true")
+    parser.add_argument("--sign-key", type=Path, help="Local Ed25519 release key")
     args = parser.parse_args()
     cache,out=args.cache.resolve(),args.out.resolve()
     out.mkdir(parents=True,exist_ok=True)
+    key = args.sign_key.resolve() if args.sign_key else None
     os.chdir(ROOT)
+    if key:
+        public = sp.check_output(["openssl", "pkey", "-in", key, "-pubout"])
+        if public.strip() != (META / "update.pub").read_bytes().strip():
+            raise ValueError("Update key does not match the pinned public key")
     if not args.built_web:
         for cmd in [["ci","--no-audit","--no-fund"],["run","check"],["run","build"]]:
             run("npm", *cmd, cwd="web")
@@ -157,6 +164,15 @@ def main():
         bundle(cache,stage)
         files=[(f,f.relative_to(temp).as_posix()) for f in sorted(stage.rglob("*")) if f.is_file()]
         archive(files, out/"TAKT-Windows-x64.zip", 5)
+        package = out / "TAKT-Windows-x64.zip"
+        signature = package.with_suffix(".zip.sig")
+        signature.unlink(missing_ok=True)
+        if key:
+            tag = (META / "version.txt").read_text().strip()
+            message = Path(temp) / "manifest"
+            message.write_bytes(f"{package.name}\n{tag}\n{sha(package)}\n".encode("ascii"))
+            run("openssl", "pkeyutl", "-sign", "-rawin", "-inkey", key,
+                "-in", message, "-out", signature)
     sources=[(cache/name, name) for name in SOURCES if name.endswith(".tar.gz")]
     sources.append((META/"dependencies.json","dependencies.json"))
     archive(sources, out/"Third-party-sources.zip", 0)

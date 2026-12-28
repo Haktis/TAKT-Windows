@@ -47,7 +47,7 @@ function line(str, x, y, cell, gap, tint, glow = 0, amount = 1, stretch = 1) {
   pen.fillStyle = tint;
   if (glow > 0.1) {
     pen.shadowColor = tint;
-    pen.shadowBlur = (glow * 0.68 * ink.height) / 900;
+    pen.shadowBlur = (glow * 0.68 * ink.height) / g.h;
   }
   for (const { char, x } of run.letters) {
     if (char === ' ') continue;
@@ -60,7 +60,7 @@ function inscription(title, y, scale) {
   const run = typeset(face.family, title, 100 * face.tracking);
   const sy = Math.min((scale * face.cap) / run.height, (0.842 * g.w) / (run.width * face.width));
   const sx = sy * face.width;
-  const z = ink.height / 900;
+  const z = ink.height / g.h;
   const settling = !preferred.matches && resolveTime < 0.29;
   pen.save();
   pen.translate(0, y);
@@ -128,7 +128,7 @@ function curvedWord(str, radius, cell, gap, tint, glow) {
   pen.textAlign = 'center';
   pen.fillStyle = tint;
   pen.shadowColor = tint;
-  pen.shadowBlur = (glow * 0.68 * ink.height) / 900;
+  pen.shadowBlur = (glow * 0.68 * ink.height) / g.h;
   for (const { char, x, advance } of run.letters) {
     const a = ((x + advance * 0.5) * k) / radius;
     pen.save();

@@ -341,11 +341,63 @@ test('old design opens the pre-cinema library and can return', async ({ page }) 
   await page.locator('#toolsMore').click();
   await expect(page).toHaveURL(/\?classic$/);
   await expect(page.locator('.console')).toBeVisible();
+  await expect
+    .poll(async () => (await (await page.request.get('/api/preferences')).json()).design)
+    .toBe('classic');
+  await page.goto('/');
+  await expect(page.locator('.console')).toBeVisible();
   await page.locator('.console header').getByText('[SEARCH]', { exact: true }).click();
   await expect(page.locator('input[aria-label="Search"]')).toBeVisible();
   await page.getByRole('button', { name: 'Projector', exact: true }).click();
   await expect(screen(page)).toHaveAttribute('data-ready', 'true');
+  expect((await (await page.request.get('/api/preferences')).json()).design).toBe('projector');
   expect(errors).toEqual([]);
+});
+
+test('scale and curvature survive both interfaces and keep the return contact aligned', async ({
+  page
+}) => {
+  const errors = watchErrors(page);
+  const read = async () => (await page.request.get('/api/preferences')).json();
+  const initial = await read();
+  try {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await start(page);
+    const settings = page.getByRole('button', { name: 'Settings', exact: true });
+    const before = await nav(page, 'HOME').boundingBox();
+    await settings.click();
+    const step = async (direction: string, n: number) => {
+      for (let i = 0; i < n; i++) await page.keyboard.press('Arrow' + direction);
+    };
+    await step('Down', 3);
+    await step('Left', 5);
+    await expect(page.locator('#project')).toHaveAccessibleName('DPI SCALE 75%');
+    await step('Down', 4);
+    await step('Left', 8);
+    await expect(page.locator('#project')).toHaveAccessibleName('CURVATURE 60%');
+    await expect.poll(read).toMatchObject({ uiScale: 75, curvature: 60, scale: initial.scale });
+    await page.reload();
+    await expect(screen(page)).toHaveAttribute('data-dpi', '75');
+    await expect(screen(page)).toHaveAttribute('data-curvature', '60');
+    const after = await nav(page, 'HOME').boundingBox();
+    expect(after!.width).toBeLessThan(before!.width * 0.84);
+    await nav(page, 'HISTORY').click();
+    await settings.click();
+    await page.getByRole('button', { name: 'Return', exact: true }).click();
+    await page.locator('#toolsMore').click();
+    await page.getByText('[SETTINGS]', { exact: true }).click();
+    await page.getByLabel('DPI scale').selectOption({ label: '85%' });
+    await page.getByText('[SAVE]', { exact: true }).click();
+    await expect.poll(read).toMatchObject({ uiScale: 85, curvature: 60, design: 'classic' });
+    await page.getByRole('button', { name: 'Projector', exact: true }).click();
+    await expect(screen(page)).toHaveAttribute('data-dpi', '85');
+    expect(errors).toEqual([]);
+  } finally {
+    await page.request.post('/api/preferences', {
+      headers: { Origin: new URL(page.url()).origin },
+      data: { id: '', prefs: initial }
+    });
+  }
 });
 
 test('history gets a missing tagline, Popular fades in the synopsis, picks work on a long reel', async ({

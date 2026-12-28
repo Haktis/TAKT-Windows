@@ -21,8 +21,8 @@ function rackHit(p) {
   for (const i of [0, 1]) {
     if (
       abs(x - filterX(i, L)) < Math.min(L.width * 0.235, 104 * L.u) &&
-      y > filterY - 46 * L.u &&
-      y < filterY + 32 * L.u
+      y > filterY() - 46 * L.u &&
+      y < filterY() + 32 * L.u
     )
       return 'pref' + i;
   }
@@ -34,7 +34,7 @@ function rackHit(p) {
       if (entry.alpha > 0.21 && abs(y - entry.y) < rowH / 2) return 'row' + entry.row;
     }
   }
-  if (abs(y - 772) < 32 && abs(x - L.centre * 0.41) < L.w * 0.37) return 'file';
+  if (abs(y - 772 - g.extra) < 32 && abs(x - L.centre * 0.24) < L.w * 0.37) return 'file';
   return '';
 }
 function hitLamp(point) {
@@ -178,7 +178,7 @@ function rackDown(e, p) {
   } else if (id.startsWith('pref')) {
     task.axis = Number(id.at(-1));
     if (
-      abs(p.y - filterY - railDrop * L.u) <= 10 * L.u &&
+      abs(p.y - filterY() - railDrop * L.u) <= 10 * L.u &&
       abs(p.x - filterX(task.axis, L)) <= (railHalf + 7) * L.u
     ) {
       task.type = 'seek';

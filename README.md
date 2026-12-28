@@ -18,13 +18,21 @@
 
 1. Type a title or press **/** to search. Press **Enter** to select a result. Use **↑ / ↓** to switch lists in Popular.
 2. Open a source and select the file, audio and subtitles. Press **Enter** to play. Use media you have permission to access.
-3. Right-click for the player dial, or press **Tab** to centre it. Scroll over a control to adjust it. Press **Escape** to step back. Press **Q** to leave playback.
+3. Right-click for the player controls, or press **Tab** to centre them. Scroll over a control to adjust it. Press **Escape** to step back. Press **Q** to leave playback.
+
+## Adjust the interface
+
+- Use **⋯** to switch to Classic and **[◉]** to return to Projector. The player follows your choice.
+- In Projector, open the ridged part of the upper arc. Under **Playback**, adjust **DPI Scale** and **Curvature** with the wheel or arrow keys. Set both to **100%** to restore the original proportions.
+- In Classic, use **Settings → DPI scale → Save**. Scale changes affect the web controls and player controls together.
 
 ## Manage the tray
 
-- Close the browser tab to leave TAKT running. Right-click the tray icon and select **Exit TAKT** before moving or updating the folder.
+- Close the browser tab to leave TAKT running. Right-click the tray icon and select **Exit TAKT** before moving the folder.
 - To start at sign-in, press **Win+R**, enter `shell:startup` and place a shortcut to **TAKT.exe** there. Append ` --no-open` to the shortcut target to start in the tray.
-- To update, extract the new build into a fresh folder and move only your **data** folder into it.
+- Right-click the tray icon to read **What's new**, see the current version or choose **Check for updates**. TAKT also checks at startup and every six hours after network setup.
+- To install a newer build, stop playback and choose **Update to …**. Leave TAKT running while it downloads and verifies the release. The tray restarts automatically. Refresh any open browser tab.
+- To upgrade from Beta 1 or update manually, exit TAKT, extract the new build into a fresh folder and copy only your **data** folder into it. Keep the old folder until you have checked your history.
 - When reporting a problem, include your Windows version, release tag and steps to reproduce it. Remove credentials, private links and personal paths from screenshots and logs.
 
 ## Build from source

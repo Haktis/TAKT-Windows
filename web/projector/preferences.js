@@ -23,6 +23,11 @@ function applyPreferences(p) {
   for (const k of settingsBanks.slice(0, 2).flat(2)) {
     if (k === 'audio' || k === 'sub') continue;
     const value = p[prefKey[k] || k];
+    if (displaySetting(k)) {
+      const step = setDefs[k].indexOf((value || 100) + '%');
+      option[k] = (step > 0 ? step : setDefs[k].indexOf('100%')) - 1;
+      continue;
+    }
     const name =
       k === 'language'
         ? value === 'ru'
@@ -38,6 +43,7 @@ function applyPreferences(p) {
   }
   userMotion = !!p.reduced;
   changeStock();
+  if (ready) resize();
 }
 function saveSetting(k) {
   if (!profile) {
@@ -45,24 +51,26 @@ function saveSetting(k) {
     return;
   }
   const name = settingName(k);
-  profile[prefKey[k] || k] =
-    k === 'colour'
-      ? stocks[option.colour].id
-      : binary(k)
-        ? !!option[k]
-        : k === 'picture' || k === 'compressor'
-          ? name[0] + name.slice(1).toLowerCase()
-          : k === 'language'
-            ? option.language
-              ? 'ru'
-              : 'en'
-            : k === 'resolution'
-              ? name.replace('p', '').replace('AUTO', '')
-              : name === 'ANY'
-                ? ''
-                : k === 'group' || k === 'studio'
-                  ? name
-                  : name.toLowerCase();
+  if (displaySetting(k)) profile[k] = percentValue(k);
+  else
+    profile[prefKey[k] || k] =
+      k === 'colour'
+        ? stocks[option.colour].id
+        : binary(k)
+          ? !!option[k]
+          : k === 'picture' || k === 'compressor'
+            ? name[0] + name.slice(1).toLowerCase()
+            : k === 'language'
+              ? option.language
+                ? 'ru'
+                : 'en'
+              : k === 'resolution'
+                ? name.replace('p', '').replace('AUTO', '')
+                : name === 'ANY'
+                  ? ''
+                  : k === 'group' || k === 'studio'
+                    ? name
+                    : name.toLowerCase();
   queued = true;
   void writePreferences();
 }

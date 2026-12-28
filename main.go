@@ -99,7 +99,7 @@ func run() error {
 	if !*noOpen {
 		openWindow(address)
 	}
-	desktopLoop(ctx, stop, address)
+	desktopLoop(ctx, stop, address, app)
 	stop()
 	app.shutdown()
 	end, cancel := context.WithTimeout(context.Background(), 4*time.Second)

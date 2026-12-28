@@ -81,6 +81,7 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("GET /api/portable", a.portableStatus)
 	if a.cfg.portable != nil {
 		mux.HandleFunc("POST /api/portable", a.savePortable)
+		mux.HandleFunc("GET /changelog", serveChanges)
 	}
 	files, _ := fs.Sub(site, "web/build")
 	mux.Handle("GET /", http.FileServerFS(files))
@@ -110,12 +111,18 @@ func (a *App) routes() http.Handler {
 			ID    string      `json:"id"`
 			Prefs Preferences `json:"prefs"`
 		}
+		display := a.db.prefs("")
+		v.Prefs = Preferences{Design: display.Design, UIScale: display.UIScale, Curvature: display.Curvature}
 		if readBody(w, r, &v) {
 			if v.Reset && v.ID != "" {
 				_, err := a.db.Exec("DELETE FROM preferences WHERE key=?", v.ID)
 				reply(w, a.db.prefs(""), err)
 			} else {
-				reply(w, v.Prefs, a.db.setPrefs(v.ID, v.Prefs))
+				err := a.db.setPrefs(v.ID, v.Prefs)
+				if err == nil && v.ID == "" {
+					a.refreshLook()
+				}
+				reply(w, v.Prefs, err)
 			}
 		}
 	})

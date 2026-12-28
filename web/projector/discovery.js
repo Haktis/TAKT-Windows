@@ -184,7 +184,7 @@ function updateSelection() {
   }
   if (rack.on && !rack.section && r) {
     project.setAttribute('aria-label', 'Select tracks for ' + r.source.name);
-    project.style.top = (325 + Math.min(rack.index, 3) * 40) / 9 + '%';
+    project.style.top = screenY(latch(rack.index));
     screenEl.dataset.seeds = String(r.seeds ?? '');
   }
 }

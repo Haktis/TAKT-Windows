@@ -21,6 +21,7 @@ type App struct {
 	current   *job
 	state     Session
 	changed   chan struct{}
+	look      chan struct{}
 	ctx       context.Context
 }
 
@@ -28,8 +29,22 @@ func newApp(ctx context.Context, c Config, db *Store) *App {
 	return &App{
 		cfg: c, db: db, ctx: ctx, themes: watchThemes(ctx, c.themeDir),
 		engine: Engine{c.TorrServer}, search: newJackett(c, db),
-		state: Session{State: "idle"}, changed: make(chan struct{}),
+		state: Session{State: "idle"}, changed: make(chan struct{}), look: make(chan struct{}),
 	}
+}
+
+// Keep display updates separate from playback state and file-specific controls.
+func (a *App) lookSignal() <-chan struct{} {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.look
+}
+
+func (a *App) refreshLook() {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	close(a.look)
+	a.look = make(chan struct{})
 }
 
 // Each job owns a single mutable session. Only immutable snapshots leave

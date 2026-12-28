@@ -84,8 +84,10 @@ float graduated(float s,float d,float space,float a,float b,float aa) {
 }
 /*DIAPHRAGM*/
 void main() {
-  float px=900./res.y;
+  float px=plane.w/res.x;
+  float height=res.y*px;
   vec2 q=vec2(gl_FragCoord.x-res.x*.5, res.y-gl_FragCoord.y)*px;
+  q.y-=(height-900.)*.5;
   q.x-=grip.w;
   float W=plane.w;
   float t=pulse.x, beat=pulse.y;
@@ -137,7 +139,7 @@ void main() {
 
     uv.x+=.088*exposure+wind*.032;
     uv.y+=(q.x/W)*wind*.083+breath*.008;
-    float size=crop.x>1.5?max(900.,W/crop.y):min(900.,W/crop.y);
+    float size=crop.x>1.5?max(height,W/crop.y):min(height,W/crop.y);
     vec2 frame=vec2(crop.y,1.)*size;
     vec2 pan=q-vec2(0.,450.);
     vec2 trim=min(vec2(1.),vec2(crop.y*.5625,1.777778/crop.y));

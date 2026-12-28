@@ -1,17 +1,39 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { replaceState } from '$app/navigation';
+  import projectorCSS from '../../projector/screen.css?url';
+  import { get, post } from '../lib/api';
+  import type { Prefs } from '../lib/types';
   let advanced = $state(false);
   let classic = $state(false);
   onMount(() => {
-    const params = new URLSearchParams(location.search);
-    if (params.has('classic')) {
-      classic = true;
-      return;
-    }
-    advanced = params.has('advanced');
-    if (!advanced) void import('../../projector/index.js').catch(() => (advanced = true));
+    void start();
   });
+  async function start() {
+    const params = new URLSearchParams(location.search);
+    advanced = params.has('advanced');
+    if (advanced) return;
+    if (params.get('view') !== 'proxy') {
+      const prefs = await get<Prefs>('preferences').catch(() => null);
+      const design = params.has('classic')
+        ? 'classic'
+        : params.has('projector')
+          ? 'projector'
+          : prefs?.design;
+      if (prefs && design && design !== prefs.design) {
+        await post('preferences', { id: '', prefs: { ...prefs, design } }).catch(() => null);
+      }
+      if (params.has('projector')) replaceState('/', {});
+      classic = design === 'classic';
+      if (classic) return;
+    }
+    void import('../../projector/index.js').catch(() => (advanced = true));
+  }
 </script>
+
+<svelte:head>
+  {#if !classic && !advanced}<link rel="stylesheet" href={projectorCSS} />{/if}
+</svelte:head>
 
 {#if classic}
   {#await import('../legacy/Classic.svelte') then app}

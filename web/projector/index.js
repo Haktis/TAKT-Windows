@@ -5,7 +5,6 @@ import { episodic, filename, language, titleMeta } from '../src/lib/types';
 import glass from './glass.frag?raw';
 import diaphragm from './diaphragm.frag?raw';
 import nativeStocks from './stocks.json';
-import './screen.css';
 
 const glsl = glass.replace('/*DIAPHRAGM*/', diaphragm);
 const plate = document.createElement('canvas');

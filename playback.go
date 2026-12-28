@@ -51,6 +51,7 @@ func (j *job) play(item *Item, prefs Preferences, stayPaused bool, meter *playba
 		return out, ctx.Err()
 	}
 	palette, themeChange := j.themes.snapshot()
+	lookChange := j.lookSignal()
 	p.set("user-data/takt-theme", palette.colors())
 	j.setupPlayer(p, item)
 	if err := p.send(1, "loadfile", stream, "replace"); err != nil {
@@ -120,6 +121,10 @@ func (j *job) play(item *Item, prefs Preferences, stayPaused bool, meter *playba
 		case <-themeChange:
 			palette, themeChange = j.themes.snapshot()
 			p.set("user-data/takt-theme", palette.colors())
+			j.updatePlayerStyle(p)
+		case <-lookChange:
+			lookChange = j.lookSignal()
+			j.updatePlayerStyle(p)
 		case choice := <-choices:
 			dialog = false
 			if choice.err != nil {

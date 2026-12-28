@@ -6,7 +6,7 @@ function ramp(y, h, stops) {
 // The top release is one pitch closer to the column names. Light falls off
 // before the names and the file details. Picking uses the same visibility.
 function rowExposure(y) {
-  return smooth(283, 325, y) * (1 - smooth(663, 735, y));
+  return smooth(283, 325, y + g.extra) * (1 - smooth(663, 735, y - g.extra));
 }
 function rowMap() {
   if (!rack.items?.rows.length) return [];
@@ -16,8 +16,10 @@ function rowMap() {
   const scroll = drum.pos;
   const n = rowTotal(0);
   // Walk only the rows physically exposed at the slit, even on a long throw.
-  const end = n <= 7 ? n : Math.ceil(scroll) + 7;
-  for (let i = Math.max(0, Math.floor(scroll) - 4); i < end && result.length < n; i++) {
+  const first = Math.max(0, Math.floor(scroll + (283 - g.extra - y) / rowH));
+  const limit = Math.ceil(scroll + (735 + g.extra - y) / rowH);
+  const end = n <= Math.floor((450 + 2 * g.extra) / rowH) ? Math.min(n, limit) : limit;
+  for (let i = first; i < end && result.length < n; i++) {
     const py = y + (i - scroll) * rowH;
     const alpha = rowExposure(py);
     if (alpha > 0.025) result.push({ row: i % n, delta: i - scroll, y: py, alpha });
@@ -70,7 +72,7 @@ function printFile(x, y, width, u) {
 function filterX(i, L) {
   return L.centre + (i ? 1 : -1) * Math.min(L.width * 0.248, L.u * 158);
 }
-const filterY = 201,
+const filterY = () => 201 - g.extra,
   railHalf = 66,
   railDrop = 22;
 function languagePosition(axis, offset, focus, u) {
@@ -79,7 +81,7 @@ function languagePosition(axis, offset, focus, u) {
   const along = mod(prefs[axis] + offset, n);
   pen.save();
   pen.translate(0, railDrop);
-  const height = Math.max(0.82, 900 / (ink.height * u));
+  const height = Math.max(0.82, g.h / (ink.height * u));
   pen.fillStyle = opacity(palette.hot, focus ? 0.7 : 0.45);
   pen.fillRect(-railHalf, -height / 2, 2 * railHalf, height);
   function glint(u, a) {
@@ -128,7 +130,7 @@ function filterStrip(L) {
       p = d.pos;
     const tint = focus ? palette.bone : active ? palette.peach : palette.mid;
     pen.save();
-    pen.translate(filterX(i, L), filterY);
+    pen.translate(filterX(i, L), filterY());
     pen.scale(L.u, L.u);
     const wheel = () => {
       textMark(i ? 'S U B' : 'A U D I O', 0, -26, 14.4, tint, 0.93);
@@ -183,7 +185,7 @@ function filterStrip(L) {
           pen.translate(0, 8);
           wheel();
         },
-        Math.max(1.55, (ink.height / 900) * L.u)
+        Math.max(1.55, (ink.height / g.h) * L.u)
       );
     } else wheel();
     languagePosition(i, p, focus, L.u);
@@ -352,7 +354,9 @@ function titleStamp(L) {
     0.695 * L.u,
     (room * type.height) / (type.width * titleFace.width * titleFace.cap)
   );
-  stamp('title' + movie + !!L.section, x, 104, room + 42, 110, () => inscription(movie, 0, scale));
+  stamp('title' + movie + !!L.section, x, 104 - (L.section ? 0 : g.extra), room + 42, 110, () =>
+    inscription(movie, 0, scale)
+  );
 }
 function sourceTable(L, f) {
   const { centre, width, start, end, probe, u } = L;
@@ -369,7 +373,7 @@ function sourceTable(L, f) {
     ? ['VIDEO', 'AUDIO', 'GiB', 'SEEDS', 'Mb/s']
     : ['VIDEO', 'CODEC', 'AUDIO', 'GiB', 'SEEDS', 'Mb/s'];
   if (L.compact) col[2] = start + width * 0.537;
-  const heading = 270;
+  const heading = 270 - g.extra;
   const slots = col.map((x, i) => {
     const text = header[i],
       advance = text.length * 9.06 * u;
@@ -416,8 +420,8 @@ function sourceTable(L, f) {
     preferred.matches || rack.tracking?.type === 'seek' ? 1 : smooth(0.036, 0.205, rack.filterAge);
   drawRows(L, col, align, visibleRows(), 0.14 + 0.86 * t, (1 - t) * 13);
   const fileX = centre * 0.24;
-  const roomForFile = Math.min(L.w * 0.72, 2 * (fileX - L.gripAt(794) - 28));
-  printFile(fileX, 772, Math.max(roomForFile, L.width), u);
+  const roomForFile = Math.min(L.w * 0.72, 2 * (fileX - L.gripAt(794 + g.extra) - 28));
+  printFile(fileX, 772 + g.extra, Math.max(roomForFile, L.width), u);
   const source = rowSelected().source;
   const specs = [
     source.format,
@@ -431,7 +435,7 @@ function sourceTable(L, f) {
     textMark(
       specs,
       fileX,
-      821,
+      821 + g.extra,
       Math.min(15.4 * u, (L.w * 0.72) / (specs.length * 0.62)),
       '#bd847a'
     );
@@ -442,7 +446,7 @@ function sourceTable(L, f) {
     textMark(
       '≈  ' + (name.length > count ? '…' + name.slice(-count) : name),
       fileX,
-      845,
+      845 + g.extra,
       14 * u,
       palette.mid,
       0.94

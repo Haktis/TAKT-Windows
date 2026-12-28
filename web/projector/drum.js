@@ -189,19 +189,35 @@ function makeGL() {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   });
 }
+// The plate stays centred, with extra space above and below it at low DPI.
+// Pointer events, the two renderers and native buttons use this same projection.
+const screenHeight = (n) => (100 * n) / g.h + '%';
+const screenY = (y) => screenHeight(y + g.pad);
 function resize() {
-  const w = (innerWidth * 900) / innerHeight;
-  const r = Math.max(715, w * 0.67, (w * w) / 3760 + 235),
-    r2 = Math.max(1040, w * 0.85);
-  const scale = cut(w / 1210, 0.62, 1.19),
+  const dpi = percentValue('uiScale') / 100;
+  const curvature = percentValue('curvature') / 100;
+  const h = 900 / dpi,
+    pad = (h - 900) * 0.5;
+  const w = (innerWidth * h) / innerHeight;
+  const baseRadius = Math.max(715, w * 0.67, (w * w) / 3760 + 235);
+  const r = baseRadius / curvature,
+    r2 = Math.max(1040, w * 0.85) / curvature;
+  const scale = cut((w * dpi) / 1210, 0.62, 1.19),
     spread = Math.min(0.286 * 900 * scale, 0.292 * w);
-  const step = cut(w * 0.158, Math.min(203, w * 0.417), 286);
+  const step = cut(w * dpi * 0.158, Math.min(203, w * 0.417), 286);
   const fh = Math.min(153, (step - 11) * 0.554),
-    mid = 695;
-  g = { w, r, r2, scale, spread, step, fh, mid };
+    mid = 695 + Math.min(0, pad * 0.32);
+  const extra = Math.max(0, pad * 0.77);
+  g = { w, h, dpi, pad, extra, baseRadius, r, r2, scale, spread, step, fh, mid };
+  screenEl.style.setProperty('--ui-dpi', dpi);
+  screenEl.dataset.dpi = String(percentValue('uiScale'));
+  screenEl.dataset.curvature = String(percentValue('curvature'));
+  $('#synopsis').style.top = screenY(344);
   const ratio = Math.min(2, devicePixelRatio || 1);
-  canvas.width = ink.width = Math.max(1, Math.round(innerWidth * ratio));
-  canvas.height = ink.height = Math.max(1, Math.round(innerHeight * ratio));
+  const width = Math.max(1, Math.round(innerWidth * ratio));
+  const height = Math.max(1, Math.round(innerHeight * ratio));
+  if (canvas.width !== width || ink.width !== width) canvas.width = ink.width = width;
+  if (canvas.height !== height || ink.height !== height) canvas.height = ink.height = height;
   render?.clear?.();
   plates.clear();
   layoutUtility();
@@ -215,9 +231,9 @@ function layoutControls() {
   const size = (el, x, y, b, h, a = 0) => {
     Object.assign(el.style, {
       left: 50 + (x / w) * 100 + '%',
-      top: y / 9 + '%',
+      top: screenY(y),
       width: (b / w) * 100 + '%',
-      height: h / 9 + '%',
+      height: screenHeight(h),
       transform: 'translate(-50%,-50%) rotate(' + a + 'rad)'
     });
   };
@@ -229,11 +245,11 @@ function layoutControls() {
         size(
           nav[i],
           filterX(i - 1, L),
-          filterY - 7 * L.u,
+          filterY() - 7 * L.u,
           Math.min(L.width * 0.47, 198 * L.u),
           72 * L.u
         );
-      size(project, L.centre, 325 + Math.min(rack.index, 3) * 40, L.width - 100 * L.u, 49);
+      size(project, L.centre, latch(rack.index), L.width - 100 * L.u, 49);
     } else {
       for (const i of [1, 2])
         size(nav[i], i === 1 ? L.audio : L.sub, L.cy, L.wheel * 1.65, L.wheel * 1.65);
@@ -263,7 +279,7 @@ function stroke(move, tint, width = 1, glow = 0) {
   pen.lineCap = 'butt';
   if (glow) {
     pen.shadowColor = tint;
-    pen.shadowBlur = (glow * ink.height) / 900;
+    pen.shadowBlur = (glow * ink.height) / g.h;
   }
   pen.beginPath();
   move(pen);
@@ -374,19 +390,19 @@ function paintText(f) {
     [rack.on, rack.rev, rack.hot, rack.section, exposure, arrangement === 1 ? reelKey() : 0].join();
   if (!moving && labelKey === wordKey && f.clock === timeAtGate() / 60) return;
   wordKey = moving || f.clock !== timeAtGate() / 60 ? '' : labelKey;
-  const z = ink.height / 900,
+  const z = ink.height / g.h,
     scale = g.scale;
-  pen.setTransform(z, 0, 0, z, ink.width / 2 + z * f.lean, 0);
+  pen.setTransform(z, 0, 0, z, ink.width / 2 + z * f.lean, z * g.pad);
   if (render.surfaces) {
     render.surfaces.length = 0;
     render.newInk = true;
   }
-  pen.clearRect(-g.w / 2 - 9, -1, g.w + 18, 902);
+  pen.clearRect(-g.w / 2 - 9, -1 - g.pad, g.w + 18, g.h + 2);
   // Hold a complete exposure on the glass until the compositor presents its first GPU frame.
   if (f.door > 0 || option.colour) firstExposures = 0;
   copyingExposure = firstExposures > 0;
   if (firstExposures > 0) {
-    pen.drawImage(canvas, -g.w / 2, 0, g.w, 900);
+    pen.drawImage(canvas, -g.w / 2, -g.pad, g.w, g.h);
     firstExposures--;
     wordKey = '';
   }
@@ -736,8 +752,8 @@ function wake() {
   if (ready && !raf && !document.hidden && !locked) raf = requestAnimationFrame(frame);
 }
 const point = (e) => ({
-  x: ((e.clientX - innerWidth * 0.5) * 900) / innerHeight,
-  y: (e.clientY * 900) / innerHeight
+  x: ((e.clientX - innerWidth * 0.5) * g.h) / innerHeight,
+  y: (e.clientY * g.h) / innerHeight - g.pad
 });
 function hitAt(pt) {
   const { x, y } = pt;

@@ -67,7 +67,7 @@ try {
     if ($LASTEXITCODE -ne 0 -or !(Test-Path $exe) -or (Test-Path "$folder\data")) { throw 'Bad archive layout' }
     if (Test-Path .\TAKT-check.exe) {
         $env:TAKT_BUNDLE_TEST = $folder
-        & .\TAKT-check.exe -test.run '^Test(WindowsBundle|Portable.*|RouteFallbackAndHistory|AccountAndChallengePinning|AutoFetchAndOfflinePin|SeparateDownloadTicket)$' -test.v -test.timeout 100s
+        & .\TAKT-check.exe '-test.run' '^Test(WindowsBundle|Portable.*|RouteFallbackAndHistory|AccountAndChallengePinning|AutoFetchAndOfflinePin|SeparateDownloadTicket)$' '-test.v' '-test.timeout' 100s
         if ($LASTEXITCODE -ne 0) { throw 'Playback or routing test failed' }
     }
     $fresh = Start-Desktop

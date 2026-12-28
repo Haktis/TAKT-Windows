@@ -1,0 +1,92 @@
+{
+  "original": {
+    "accent": "#ff3045",
+    "index": "#ffbd5b",
+    "paper": "#eef0f0",
+    "base": "#080809"
+  },
+  "velvet": {
+    "accent": "#ef416d",
+    "index": "#ffae84",
+    "paper": "#fbdbe9",
+    "base": "#170914"
+  },
+  "cobalt": {
+    "accent": "#448bff",
+    "index": "#ff8348",
+    "paper": "#ecf6ff",
+    "base": "#050b1b"
+  },
+  "jade": {
+    "accent": "#3ec798",
+    "index": "#ef9759",
+    "paper": "#ecffdd",
+    "base": "#041615"
+  },
+  "sakura": {
+    "accent": "#ff8ebc",
+    "index": "#80d7ee",
+    "paper": "#fff5ec",
+    "base": "#1a0c1a"
+  },
+  "ember": {
+    "accent": "#ff551d",
+    "index": "#70ded3",
+    "paper": "#fff1d2",
+    "base": "#150907"
+  },
+  "indigo": {
+    "accent": "#aa7dff",
+    "index": "#ff6d82",
+    "paper": "#f4eaff",
+    "base": "#100922"
+  },
+  "lagoon": {
+    "accent": "#36d3e2",
+    "index": "#f77761",
+    "paper": "#f1f8fe",
+    "base": "#041721"
+  },
+  "carbon": {
+    "accent": "#d4e650",
+    "index": "#ff7342",
+    "paper": "#f5f6e8",
+    "base": "#111406"
+  },
+  "ultraviolet": {
+    "accent": "#d541fc",
+    "index": "#79ffa7",
+    "paper": "#fff8ef",
+    "base": "#0c061b"
+  },
+  "amber": {
+    "accent": "#ffa237",
+    "index": "#ff6960",
+    "paper": "#fff0c6",
+    "base": "#130b04"
+  },
+  "forest": {
+    "accent": "#88ce6e",
+    "index": "#e7c585",
+    "paper": "#eeffde",
+    "base": "#081509"
+  },
+  "ice": {
+    "accent": "#68bcff",
+    "index": "#f0b765",
+    "paper": "#f2fdff",
+    "base": "#06111c"
+  },
+  "silver": {
+    "accent": "#9daabe",
+    "index": "#d6e4ea",
+    "paper": "#ffffff",
+    "base": "#0c1015"
+  },
+  "oxblood": {
+    "accent": "#ff2937",
+    "index": "#ffab65",
+    "paper": "#ffe5cf",
+    "base": "#0c0305"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "BitTorr": {
+    "CacheSize": 4294967296,
+    "PreloadCache": 1,
+    "ReaderReadAHead": 95,
+    "ConnectionsLimit": 80,
+    "TorrentDisconnectTimeout": 300,
+    "StoreSettingsInJson": true,
+    "ResponsiveMode": true,
+    "DisableUPNP": true,
+    "EnableBonjour": false,
+    "EnableDLNA": false,
+    "EnableLPD": false,
+    "UseDisk": false,
+    "RetrackersMode": 0
+  }
+}

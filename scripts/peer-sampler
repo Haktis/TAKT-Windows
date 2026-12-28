@@ -1,0 +1,757 @@
+#!/usr/bin/python3 -I
+"""Short, direct snapshots of public swarms. Communication is by inherited pipes."""
+
+import contextlib
+import ipaddress
+import json
+import os
+import re
+import select
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / "peer-libs"))
+import libtorrent as lt
+
+MAX_SAMPLE = 24 * 1024 * 1024
+MAX_HEADER = 16 * 1024 * 1024
+MAX_JOBS = 6
+SIDECAR = re.compile(r"(?i)\.(?:srt|vtt|ass|ssa|sub|idx|mks|sup|ac3|dts|mka|eac3)$")
+VIDEO = re.compile(
+    r"(?i)\.(?:mkv|mp4|m4v|mov|avi|m2?ts|ts|webm|mpe?g|wmv|ogv|vob|flv|m2v)$"
+)
+FLAGS = lt.torrent_flags
+# Public v4 only. Never let a peer list initiate connections to local services.
+BLOCKED = [
+    "0.0.0.0/8",
+    "10.0.0.0/8",
+    "100.64.0.0/10",
+    "127.0.0.0/8",
+    "169.254.0.0/16",
+    "172.16.0.0/12",
+    "192.0.0.0/24",
+    "192.0.2.0/24",
+    "192.88.99.0/24",
+    "192.168.0.0/16",
+    "198.18.0.0/15",
+    "198.51.100.0/24",
+    "203.0.113.0/24",
+    "224.0.0.0/3",
+    "::/0",
+]
+
+
+def settings():
+    return {
+        "listen_interfaces": "0.0.0.0:0",
+        "enable_upnp": False,
+        "enable_natpmp": False,
+        "enable_lsd": False,
+        "enable_incoming_tcp": False,
+        "enable_incoming_utp": False,
+        "allow_multiple_connections_per_ip": False,
+        "connections_limit": 216,
+        "active_downloads": MAX_JOBS,
+        "active_limit": MAX_JOBS,
+        "connection_speed": 72,
+        "smooth_connects": False,
+        "connect_seed_every_n_download": 1,
+        "max_metadata_size": 8 * 1024 * 1024,
+        "max_peerlist_size": 300,
+        "enable_dht": True,
+        "use_dht_as_fallback": False,
+        "announce_to_all_trackers": True,
+        "announce_to_all_tiers": True,
+        "enable_ip_notifier": False,
+        "no_connect_privileged_ports": True,
+        "apply_ip_filter_to_trackers": True,
+        "apply_filter_to_dht": True,
+        "peer_connect_timeout": 4,
+        "handshake_timeout": 5,
+        "stop_tracker_timeout": 1,
+        "tracker_completion_timeout": 5,
+        "close_redundant_connections": False,
+        "ssrf_mitigation": True,
+        "alert_mask": lt.alert.category_t.storage_notification,
+        "unchoke_slots_limit": 0,
+    }
+
+
+def public_session():
+    limits = lt.ip_filter()
+    for cidr in BLOCKED:
+        net = ipaddress.ip_network(cidr)
+        limits.add_rule(str(net.network_address), str(net.broadcast_address), 1)
+    session = lt.session(settings())
+    session.set_ip_filter(limits)
+    return session
+
+
+def add(session, root, job):
+    digest = job["hash"]
+    if not re.fullmatch(r"[a-f0-9]{40}", digest):
+        raise ValueError()
+    item = lt.parse_magnet_uri("magnet:?xt=urn:btih:" + digest)
+    item.flags &= ~(FLAGS.auto_managed | FLAGS.paused)
+    # Peer handshakes, bitfields and metadata only. No wanted pieces.
+    item.flags |= (
+        FLAGS.upload_mode
+        | FLAGS.default_dont_download
+        | FLAGS.apply_ip_filter
+        | FLAGS.override_trackers
+        | FLAGS.override_web_seeds
+        | FLAGS.disable_lsd
+    )
+    item.save_path = str(root / digest)
+    # Only the small endpoint allowlist selected by TAKT is passed here.
+    item.trackers = [
+        tr
+        for tr in (job.get("trackers") or [])[:4]
+        if re.fullmatch(r"udp://[a-z0-9.-]+:[0-9]{2,5}/announce", tr)
+    ]
+    handle = session.add_torrent(item)
+    handle.set_max_connections(72 if job.get("deep") else 36)
+    return handle
+
+
+def media(info, sidecars=None):
+    files = info.files()
+    result = []
+    if info.priv() or files.num_files() > 8000:
+        return result
+    for i in range(files.num_files()):
+        if files.file_flags(i) & lt.file_storage.flag_symlink:
+            return []
+        name = files.file_path(i)
+        if (
+            sidecars is not None
+            and len(sidecars) < 160
+            and SIDECAR.search(name)
+            and files.file_size(i) > 0
+        ):
+            sidecars.append(name[-300:])
+        if VIDEO.search(name) and files.file_size(i) > 0:
+            result.append(
+                {"id": i + 1, "path": name[-360:], "length": files.file_size(i)}
+            )
+            if len(result) > 160:
+                return []
+    return result
+
+
+def allow_sample(handle, info, files, requested):
+    # An explicit test requests whole pieces from one identified file.
+    # No disk-writing file priorities are raised, only these pieces.
+    target = next((f for f in files if f["id"] == requested), None)
+    if not target or info.num_pieces() > 2000000 or info.piece_length() > MAX_SAMPLE:
+        return False
+    start = info.files().file_offset(requested - 1)
+    end = start + target["length"]
+    # Include the boundary piece containing the header. The reader slices it
+    # to the selected file. All whole pieces count against ONE speed budget.
+    first = start // info.piece_length()
+    last = (end - 1) // info.piece_length()
+    if last >= info.num_pieces():
+        return None
+    priorities = [0] * info.num_pieces()
+    budget = MAX_SAMPLE
+    wanted = set()
+    # MP4s may keep their sample tables at EOF. Reserve the tail inside
+    # the same measurement, never issue a second transfer for a probe.
+    tail = Path(target["path"]).suffix.lower() in (".mp4", ".mov", ".m4v")
+    for run in ([first], [last, last-1] if tail else [], range(first, last+1)):
+        for i in run:
+            if i < first or i in wanted:
+                continue
+            length = info.piece_size(i)
+            if length > budget:
+                break
+            priorities[i] = 7 if i == first else 5
+            wanted.add(i)
+            budget -= length
+    if not wanted:
+        return None
+    handle.prioritize_pieces(priorities)
+    handle.unset_flags(FLAGS.upload_mode)
+    return wanted
+
+
+def matroska_tracks(data):
+    """Keep complete Segment Info and Tracks, even before a huge attachment."""
+
+    # Walk EBML element boundaries. A byte sequence resembling a Tracks ID
+    # inside a font or a Cluster must never qualify as a track list.
+    def vint(offset, identifier):
+        size = 9 - data[offset].bit_length()
+        if size > (4 if identifier else 8) or offset + size > len(data):
+            raise ValueError()
+        value = int.from_bytes(data[offset : offset + size], "big")
+        if not identifier:
+            mask = (1 << (size * 7)) - 1
+            value &= mask
+            if value == mask:
+                value = None
+        return value, offset + size
+
+    start = 0
+    limit = len(data)
+    header = info = b""
+    segment = False
+    try:
+        for _ in range(256):
+            tag, pos = vint(start, True)
+            size, pos = vint(pos, False)
+            if header and tag == 0x18538067 and not segment:
+                segment = True
+                start = pos
+                if size is not None:
+                    limit = min(limit, pos + size)
+                continue
+            if size is None or pos + size > limit:
+                break
+            end = pos + size
+            if not start and tag == 0x1A45DFA3:
+                header = data[:end]
+            elif segment and tag == 0x1549A966:
+                info = data[start:end]
+            elif segment and tag == 0x1654AE6B:
+                # Unknown segment length, then an empty timestamped cluster
+                # so the demuxer can finish without reading a video frame.
+                return (
+                    header
+                    + bytes.fromhex("18538067 01ffffffffffffff")
+                    + info
+                    + data[start:end]
+                    + bytes.fromhex("1f43b675 83 e78100")
+                )
+            elif tag == 0x1F43B675:
+                break
+            start = end
+    except (ValueError, IndexError):
+        pass
+    return None
+
+
+class MissingBoxBytes(Exception):
+    """The next bounded range needed to read the MP4 index."""
+
+
+def mov_tracks(chunks, file_size):
+    """Read complete ftyp and moov boxes. Skip media using box lengths."""
+
+    def read(pos, size):
+        end = pos + size
+        if size > MAX_HEADER or end > file_size:
+            raise ValueError()
+        parts = []
+        for origin, data in chunks:
+            if origin > pos:
+                break
+            if pos >= origin + len(data):
+                continue
+            parts.append(memoryview(data)[pos - origin : end - origin])
+            pos += len(parts[-1])
+            if pos == end:
+                return b"".join(parts)
+        raise MissingBoxBytes(pos, end)
+
+    pos = 0
+    ftyp = b""
+    try:
+        for _ in range(128):
+            head = read(pos, 8)
+            size = int.from_bytes(head[:4], "big")
+            kind = head[4:]
+            if size == 1:
+                size = int.from_bytes(read(pos + 8, 8), "big")
+                if size < 16:
+                    return None
+            if size < 8 or pos + size > file_size:
+                return None
+            if pos == 0:
+                if kind != b"ftyp" or size > 4096:
+                    return None
+                ftyp = read(pos, size)
+            elif kind == b"moov":
+                return ftyp + read(pos, size)
+            elif kind not in (
+                b"mdat",
+                b"free",
+                b"skip",
+                b"wide",
+                b"uuid",
+                b"pdin",
+                b"sidx",
+            ):
+                return None
+            pos += size
+    except ValueError:
+        pass
+    return None
+
+
+def probe_prefix(data, container):
+    # Only feed bounded bytes to a known demuxer. No peer filenames,
+    # nested playlists, local paths or external media references.
+    args = [
+        str(Path(__file__).resolve().parents[1] / "media" / "ffprobe.exe")
+        if os.name == "nt" else "/usr/bin/ffprobe",
+        "-v",
+        "error",
+        "-max_alloc",
+        "33554432",
+        "-protocol_whitelist",
+        "pipe",
+        "-f",
+        container,
+        "-analyzeduration",
+        "1",
+        "-probesize",
+        "32",
+        "-threads",
+        "1",
+        "-show_entries",
+        "format=duration:stream=codec_name,codec_type,width,height,channels,avg_frame_rate,display_aspect_ratio:stream_tags=title,language:stream_disposition=default,forced,attached_pic,hearing_impaired",
+        "-of",
+        "json",
+        "pipe:0",
+    ]
+    try:
+        p = subprocess.run(
+            args,
+            check=False,
+            input=data,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            timeout=3,
+            env=None if os.name == "nt" else {"PATH": "/usr/bin"},
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+        if p.returncode or len(p.stdout) > 128 * 1024:
+            return None
+        result = json.loads(p.stdout)
+        streams = result.get("streams", [])
+        if not (
+            1 <= len(streams) <= 192
+            and any(s.get("codec_type") == "audio" for s in streams)
+        ):
+            return None
+        if not any(
+            s.get("codec_type") == "video"
+            and s.get("codec_name")
+            and not s.get("disposition", {}).get("attached_pic")
+            for s in streams
+        ):
+            return None
+        return result
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return None
+
+
+class Header:
+    """Read verified pieces of one file under a single byte budget."""
+
+    def __init__(self, h, info, files, requested, wanted=None):
+        self.wanted = wanted
+        self.h = h
+        self.info = info
+        self.remaining = MAX_HEADER
+        self.requests = 0
+        self.boxes = []
+        self.piece = None
+        self.prefix = b""
+        target = next((v for v in files if v["id"] == requested), None)
+        if (
+            not target
+            or info.priv()
+            or info.num_pieces() > 2000000
+            or info.piece_length() > MAX_HEADER
+        ):
+            return
+        suffix = Path(target["path"]).suffix.lower()
+        if suffix not in (".mkv", ".webm", ".mp4", ".m4v", ".mov", ".avi"):
+            return
+        self.start = info.files().file_offset(requested - 1)
+        self.end = self.start + target["length"]
+        self.length = info.piece_length()
+        self.request(self.start // self.length)
+
+    def request(self, n):
+        if (
+            n < 0
+            or n >= self.info.num_pieces()
+            or (self.wanted is not None and n not in self.wanted)
+            or self.info.piece_size(n) > self.remaining
+        ):
+            return False
+        self.requests += 1
+        self.remaining -= self.info.piece_size(n)
+        self.piece = n
+        self.reading = False
+        if self.wanted is not None:
+            # A speed test already scheduled these pieces.
+            return True
+        priorities = [0] * self.info.num_pieces()
+        priorities[n] = 7
+        self.h.prioritize_pieces(priorities)
+        self.h.unset_flags(FLAGS.upload_mode)
+        return True
+
+    def poll(self, session, row):
+        # Bound requested unique pieces. Libtorrent's total payload counter
+        # also includes redundant blocks received during endgame.
+        row["requested"] = MAX_HEADER - self.remaining
+        if not self.reading:
+            if self.h.have_piece(self.piece):
+                self.h.read_piece(self.piece)
+                self.reading = True
+            return False
+        for alert in session.pop_alerts():
+            if (
+                not isinstance(alert, lt.read_piece_alert)
+                or alert.handle != self.h
+                or alert.piece != self.piece
+            ):
+                continue
+            if alert.error.value() or alert.size != self.info.piece_size(self.piece):
+                return True
+            # A boundary piece can span two files. Never feed data from
+            # adjacent episodes to the parser.
+            origin = self.piece * self.length
+            data = bytes(alert.buffer)[max(0, self.start - origin) : self.end - origin]
+            return self.consume(data, row)
+        return False
+
+    def movie_index(self, offset, data, row):
+        self.boxes.append((offset, data))
+        try:
+            index = mov_tracks(self.boxes, self.end - self.start)
+        except MissingBoxBytes as missing:
+            # The index may precede the video or begin several pieces
+            # before EOF. Request only proven box boundaries and index
+            # ranges. Stop early if a known box cannot fit the budget.
+            start, end = missing.args
+            first = (self.start + start) // self.length
+            last = (self.start + end - 1) // self.length
+            if first <= self.piece or self.requests + last - first + 1 > 8:
+                return True
+            if (
+                sum(self.info.piece_size(i) for i in range(first, last + 1))
+                > self.remaining
+            ):
+                return True
+            return not self.request(first)
+        if index:
+            row["probe"] = probe_prefix(index, "mov")
+        return True
+
+    def consume(self, data, row):
+        if self.boxes:
+            return self.movie_index(self.piece * self.length - self.start, data, row)
+        if self.prefix:
+            data = self.prefix + data
+        if (
+            len(data) < 16
+            and not self.prefix
+            and (self.piece + 1) * self.length < self.end
+        ):
+            self.prefix = data
+            return not self.request(self.piece + 1)
+        if data.startswith(b"\x1aE\xdf\xa3"):
+            fmt = "matroska"
+            index = matroska_tracks(data)
+        elif data.startswith(b"RIFF") and data[8:12] == b"AVI ":
+            fmt = "avi"
+            index = data
+        elif data[4:8] == b"ftyp" and 8 <= int.from_bytes(data[:4], "big") <= 4096:
+            return self.movie_index(0, data, row)
+        else:
+            return True
+        row["probe"] = probe_prefix(index, fmt) if index else None
+        if not row["probe"] and not self.prefix:
+            last = (self.end - 1) // self.length
+            target = self.piece + 1
+            if target <= last and len(data) < 256 * 1024:
+                self.prefix = data
+                return not self.request(target)
+        return True
+
+
+def sample(session, root, batch, cancelled, window=9, cold=False):
+    if not 1 <= len(batch) <= MAX_JOBS or len({v["hash"] for v in batch}) != len(batch):
+        raise ValueError()
+    speed = len(batch) == 1 and batch[0].get("speed", False)
+    deep = len(batch) == 1 and batch[0].get("deep", False)
+    header = len(batch) == 1 and batch[0].get("header", False)
+    if sum(
+        bool(job.get(mode)) for job in batch for mode in ("speed", "deep", "header")
+    ) > int(len(batch) == 1):
+        raise ValueError()
+    reader = None
+    # A TCP-only pass misses µTP-only peers. Shorten the first µTP
+    # attempt so a TCP fallback still fits inside the quick check.
+    # The worker is reused, so restore normal timeouts for longer jobs.
+    quick = not (deep or speed or header)
+    defaults = lt.default_settings()
+    session.apply_settings(
+        {
+            "enable_outgoing_utp": True,
+            "utp_connect_timeout": 950 if quick else defaults["utp_connect_timeout"],
+            "utp_syn_resends": 1 if quick else defaults["utp_syn_resends"],
+        }
+    )
+    pending = {}
+    out = []
+    started = time.monotonic()
+    measuring = 0
+    senders = set()
+    retried = set()
+    seen = {job["hash"]: (set(), set()) for job in batch}
+    deleting = set()
+    try:
+        for job in batch:
+            digest = job["hash"]
+            h = add(session, root, job)
+            pending[digest] = (
+                h,
+                {
+                    "hash": digest,
+                    "peers": 0,
+                    "seeds": 0,
+                    "bytes": 0,
+                    "peakSeeds": 0,
+                    "candidates": 0,
+                },
+            )
+        while pending:
+            if cancelled():
+                raise SystemExit(0)
+            now = time.monotonic()
+            for digest, (h, row) in list(pending.items()):
+                state = h.status(0)
+                peers = [
+                    p
+                    for p in h.get_peer_info()
+                    if not (
+                        p.flags & (lt.peer_info.connecting | lt.peer_info.handshake)
+                    )
+                ]
+                # Polling the peak misses peers that answer at different
+                # times. Deduplicate addresses throughout this check only.
+                # Addresses, ports and peer IDs never leave the worker.
+                reached, complete = seen[digest]
+                reached.update(p.ip[0] for p in peers)
+                full = {p.ip[0] for p in peers if p.flags & lt.peer_info.seed}
+                complete.update(full)
+                row["peers"] = len(reached)
+                row["seeds"] = len(complete)
+                row["peakSeeds"] = max(row["peakSeeds"], len(full))
+                row["candidates"] = max(
+                    row["candidates"], state.list_peers, len(reached)
+                )
+                row["windowMs"] = round((now - started) * 1000)
+                if state.num_complete >= 0:
+                    row["trackerSeeds"] = state.num_complete
+                row["bytes"] = state.total_payload_download
+                if speed:
+                    # Credit useful payload only. Concurrent requests for
+                    # the last few blocks can deliver duplicate bytes.
+                    row["bytes"] = min(
+                        MAX_SAMPLE,
+                        max(
+                            0,
+                            row["bytes"]
+                            - state.total_redundant_bytes
+                            - state.total_failed_bytes,
+                        ),
+                    )
+                if state.has_metadata and "metadata" not in row:
+                    info = h.torrent_file()
+                    if info is not None:
+                        if info.priv():
+                            row["private"] = True
+                        else:
+                            row["metadata"] = True
+                            row["sidecars"] = []
+                            row["files"] = media(info, row["sidecars"])
+                            if header:
+                                reader = Header(
+                                    h, info, row["files"], batch[0].get("file")
+                                )
+                                if reader.piece is None:
+                                    row["ambiguous"] = True
+                            if speed:
+                                file = batch[0].get("file")
+                                wanted = allow_sample(h, info, row["files"], file)
+                                if wanted:
+                                    measuring = now
+                                    reader = Header(h, info, row["files"], file, wanted)
+                                else:
+                                    row["ambiguous"] = True
+                timeout = 10 if speed else 20 if deep or header else window
+                if header and row["bytes"] > 0:
+                    # Large UHD pieces can still be in flight at 20 s.
+                    # Only extend a transfer that has actually started.
+                    timeout = 42
+                if (
+                    cold
+                    and not row["peers"]
+                    and not row["candidates"]
+                    and not row.get("metadata")
+                    and not row.get("private")
+                    and now - started >= 5
+                    and digest not in retried
+                ):
+                    # On the first lookup the local DHT routing table can
+                    # still be empty. Retry once with DHT only. Re-adding
+                    # avoids an announce cooldown on the original handle.
+                    h.pause()
+                    session.remove_torrent(h, lt.options_t.delete_files)
+                    h = add(session, root / "retry", {"hash": digest})
+                    pending[digest] = (h, row)
+                    retried.add(digest)
+                    continue
+                if digest in retried:
+                    timeout = max(timeout, 12)
+                done = (
+                    row.get("private")
+                    or row.get("ambiguous")
+                    or now - started >= timeout
+                )
+                if reader and reader.piece is not None:
+                    if reader.poll(session, row):
+                        reader = None
+                        if header:
+                            done = True
+                if measuring:
+                    for p in peers:
+                        if p.total_download > 0:
+                            senders.add(p.ip)
+                    elapsed = now - measuring
+                    row["senders"] = len(senders)
+                    # Include slow start and dry spells. A peak rate from a
+                    # single connection is a poor predictor of playback.
+                    row["millis"] = max(1, round(1000 * elapsed))
+                    done = (
+                        elapsed >= 7
+                        or row["bytes"] >= MAX_SAMPLE
+                        or (row["bytes"] > 0 and state.is_finished)
+                    )
+                    if done and reader and reader.piece is not None:
+                        # Fast local sources can finish between two polls.
+                        # Drain verified pieces before releasing the handle.
+                        until = time.monotonic() + 0.6
+                        while h.have_piece(reader.piece) and time.monotonic() < until:
+                            if reader.poll(session, row) or cancelled():
+                                break
+                            time.sleep(0.01)
+                if done:
+                    h.pause()
+                    if header or speed:
+                        deleting.add(digest)
+                    session.remove_torrent(h, lt.options_t.delete_files)
+                    out.append(row)
+                    del pending[digest]
+            if pending:
+                time.sleep(0.08 if measuring or reader else 0.18)
+    finally:
+        for digest, (h, _) in pending.items():
+            with contextlib.suppress(RuntimeError):
+                if header or speed:
+                    deleting.add(digest)
+                session.remove_torrent(h, lt.options_t.delete_files)
+        # Libtorrent removes files asynchronously. Wait for the disk job
+        # before TemporaryDirectory tries to remove the same directories.
+        until = time.monotonic() + 2
+        while deleting and time.monotonic() < until:
+            session.wait_for_alert(75)
+            for event in session.pop_alerts():
+                if isinstance(
+                    event, (lt.torrent_deleted_alert, lt.torrent_delete_failed_alert)
+                ):
+                    deleting.discard(str(event.info_hashes.v1))
+        if not deleting:
+            session.pop_alerts()
+    return out
+
+
+def input_channel():
+    if os.name == "nt":
+        # Windows select() accepts sockets only. The reader also observes
+        # EOF while a measurement is in progress so cancellation stays cheap.
+        import queue
+        import threading
+
+        pending = queue.Queue(maxsize=1)
+        closed = threading.Event()
+
+        def pump():
+            while line := os.read(sys.stdin.fileno(), 8192):
+                pending.put(line)
+            closed.set()
+            pending.put(b"")
+
+        def receive():
+            data = bytearray()
+            while len(data) < 8192:
+                try:
+                    chunk = pending.get(timeout=40)
+                except queue.Empty:
+                    return b""
+                if not chunk:
+                    return b""
+                data.extend(chunk)
+                if data.endswith(b"\n"):
+                    return bytes(data)
+            return b""
+
+        threading.Thread(target=pump, daemon=True).start()
+        return receive, closed.is_set
+
+    poller = select.poll()
+    poller.register(sys.stdin, select.POLLHUP | select.POLLERR)
+
+    def receive():
+        if select.select([sys.stdin], [], [], 40)[0]:
+            return sys.stdin.buffer.readline(8192)
+        return b""
+
+    return receive, lambda: bool(poller.poll(0))
+
+
+def main():
+    os.umask(0o077)
+    session = public_session()
+    cold = True
+    receive, cancelled = input_channel()
+
+    with tempfile.TemporaryDirectory(
+        prefix="takt-peers-", dir=os.environ.get("XDG_RUNTIME_DIR")
+    ) as base:
+        while line := receive():
+            try:
+                # A new empty directory ensures a sample never reads old
+                # pieces or collides with an active download.
+                with tempfile.TemporaryDirectory(dir=base) as temp:
+                    rows = sample(
+                        session, Path(temp), json.loads(line), cancelled, cold=cold
+                    )
+                    cold = False
+                print(json.dumps(rows, ensure_ascii=True), flush=True)
+            except (
+                OSError,
+                ValueError,
+                TypeError,
+                KeyError,
+                RuntimeError,
+                OverflowError,
+            ):
+                print("[]", flush=True)
+    session.pause()
+
+
+if __name__ == "__main__":
+    main()

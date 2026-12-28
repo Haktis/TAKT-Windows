@@ -1,0 +1,16 @@
+/* Standalone web preview. The embedded server supplies the active palette here. */
+:root {
+  color-scheme: dark;
+  --base: #160910;
+  --panel: #260f16;
+  --raised: #1d0d14;
+  --border: #3a1a22;
+  --rail-color: #4a2530;
+  --dim: #9c5560;
+  --text: #e6c4cb;
+  --soft: #c4a8ae;
+  --accent: #d94f66;
+  --hot: #ff8098;
+  --hover: #ffacc0;
+  --echo: #9c3d50;
+}

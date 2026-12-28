@@ -231,10 +231,22 @@ function graduation(n) {
 }
 function irisScale(f) {
   const z = f.bench,
-    n = choiceCount(z.key);
-  if (g.minimal) return;
-  const angle =
-    n <= 1 ? 0 : ((z.leaving ? adjust.former : adjust.focus) / (n - 1) - 0.5) * pi * 1.35;
+    n = choiceCount(z.key),
+    position = z.leaving ? adjust.former : adjust.focus;
+  if (g.minimal) {
+    const reading = settingPosition(z.key);
+    if (!reading) return;
+    pen.save();
+    pen.globalAlpha *= 1 - z.roll;
+    pen.rotate(z.yaw + 0.21 * adjust.rotation);
+    choiceMarks(n, position, 216, -0.675 * pi, 0.675 * pi);
+    pen.restore();
+    // The empty sources scope already prints this reading inside the glass.
+    if (z.section !== 1 || adjust.bank.records.length)
+      textMark(reading, 0, 232, 17.5, palette.peach, 0.83 * (1 - z.roll));
+    return;
+  }
+  const angle = n <= 1 ? 0 : (position / (n - 1) - 0.5) * pi * 1.35;
   pen.save();
   pen.rotate(z.yaw + 0.21 * adjust.rotation);
   stamp(
@@ -550,7 +562,7 @@ function sourceScope() {
         pen.fillStyle = active ? palette.bone : palette.mid;
         pen.fillRect(x - 1.6, active ? -29 : -14, 3.2, active ? 37 : 22);
       }
-      textMark(z2(readValue(k) + 1) + ' / ' + z2(choiceCount(k)), 0, 59, 20, palette.bone);
+      textMark(settingPosition(k), 0, 59, 20, palette.bone);
       return;
     }
     textMark('SEEDS', 0, -72, 13, palette.peach, 0.94);

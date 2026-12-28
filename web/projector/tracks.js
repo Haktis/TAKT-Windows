@@ -1,5 +1,22 @@
 // The glass comes round to the left and becomes the audio drum. The second
 // dial carries three independently geared subtitle letters.
+function fitTrackName(s, limit) {
+  if (s.length <= limit) return s;
+  const letters = Array.from(s);
+  if (letters.length <= limit) return s;
+  const tail = Math.floor(limit / 3);
+  return letters.slice(0, limit - tail - 1).join('') + '…' + letters.slice(-tail).join('');
+}
+// Keep even wide fallback glyphs inside the glass, clear of the needle.
+function trackCaption(title, y, size, width, colour) {
+  pen.save();
+  pen.font = size + 'px "pt-mono",monospace';
+  pen.textAlign = 'center';
+  pen.textBaseline = 'alphabetic';
+  pen.fillStyle = colour;
+  pen.fillText(title, 0, y + size * 0.35, width);
+  pen.restore();
+}
 function audioWheel(f) {
   const r = rowSelected(),
     d = rack.drums[1],
@@ -9,7 +26,7 @@ function audioWheel(f) {
   const position = d.pos;
   const bright = engaged ? '#ffbf90' : '#d7825e';
   pen.save();
-  pen.rotate(-0.16 * d.pos);
+  if (!g.minimal) pen.rotate(-0.16 * d.pos);
   for (const a of [-pi * 0.5, pi * 0.5]) {
     lensStroke(205, a - 0.63, a + 0.63, '#a85440', 1.45);
     for (let i = -6; !g.minimal && i <= 6; i++)
@@ -22,6 +39,7 @@ function audioWheel(f) {
       );
   }
   pen.restore();
+  if (g.minimal) choiceMarks(n, position, 211, pi / 2 - 0.45, pi / 2 + 0.45);
   for (const a of [-pi / 2, pi / 2]) {
     if (!g.minimal) lensGuide(a, 156, 215, bright, 1.35);
     pointer(...radialPoint(0, 0, 161, a), a, 11, bright);
@@ -33,7 +51,8 @@ function audioWheel(f) {
     const delta = mod(i - position + n * 0.5, n) - n * 0.5;
     const dist = abs(delta);
     if (dist > 1.45) continue;
-    const [lang, mix] = list[i];
+    const [lang, title] = list[i];
+    const mix = fitTrackName(title, 25);
     const y = Math.sin(delta * 1.17) * 131;
     const selected = 1 - smooth(0.16, 0.94, dist);
     pen.save();
@@ -44,13 +63,13 @@ function audioWheel(f) {
       pen.save();
       pen.globalAlpha *= selected;
       displayType(lang, 0, -12, 84, 226);
-      textMark(mix, 0, 49, Math.min(22, 395 / Math.max(1, mix.length)), '#ffb595');
+      trackCaption(mix, 49, 22, 266, '#ffb595');
       pen.restore();
     }
     if (selected < 0.99) {
       pen.globalAlpha *= 1 - selected;
       pen.scale(1, 1.66);
-      textMark(lang + '  ' + mix, 0, 0, 22.5, '#ffb79b');
+      trackCaption(lang + '  ' + fitTrackName(title, 19), 0, 21, 308, '#ffb79b');
     }
     pen.restore();
   }
@@ -186,6 +205,7 @@ function subtitleKnob() {
     1.55
   );
   pen.restore();
+  if (g.minimal) choiceMarks(n, d.pos, 210, sweepStart, sweepEnd);
   for (let i = 0; !g.minimal && i < n; i++) {
     const a = needle(i / Math.max(1, n - 1));
     lensGuide(
@@ -223,8 +243,8 @@ function subtitleKnob() {
     pen.fillRect(-34, 1, 68, 1);
     pen.restore();
   }
-  const [lang, style, codec] = list[q.values[2]];
-  if (lang !== 'OFF') textMark(style + '   ' + codec, 0, 99, 18.3, palette.peach);
+  const style = fitTrackName(list[q.values[2]][1], 25);
+  if (style) trackCaption(style, 83, 18.3, 214, palette.peach);
   else
     stroke(
       (c) => {
@@ -296,8 +316,7 @@ function railY(L) {
   return L.cy + Math.max(201, 0.99 * L.wheel) + 27;
 }
 function instruments(L, f) {
-  const r = rowSelected(),
-    t = r.tracks[1][r.values[1]];
+  const r = rowSelected();
   titleStamp(L);
   pointer(-L.w * 0.04, 824, pi / 2, rack.hot === 'play' ? 28 : 23, palette.bone);
   printFile(-L.w * 0.04, 170, L.w * 0.69, L.u);
@@ -312,10 +331,12 @@ function instruments(L, f) {
       16 * L.u,
       hot ? '#ffccaf' : '#e29b83'
     );
+    const [, , codec, channels] = r.tracks[i][r.values[i]];
+    const format = [codec, channels].filter(Boolean).join(' ');
+    const reading = [trackPosition(r, i), format].filter(Boolean).join('   ·   ');
+    textMark(reading, x, L.cy + L.wheel * 0.82, 16.8 * L.u, palette.peach, hot ? 0.98 : 0.8);
     syncRail(L, i);
   }
-  const mix = t[2] + '   /   ' + t[3];
-  textMark(mix, L.audio, L.cy + L.wheel * 0.82, 17.2 * L.u, '#e5a487');
   pen.save();
   pen.translate(L.sub, L.cy);
   const ratio = L.wheel / 280;

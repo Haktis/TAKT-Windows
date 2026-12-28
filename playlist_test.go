@@ -127,6 +127,38 @@ func TestTrackChoice(t *testing.T) {
 	}
 }
 
+func TestSameLanguageSubtitleChoice(t *testing.T) {
+	// ffprobe and mpv spell the accessibility flag differently. The title
+	// used for matching must survive the handoff even if the file has none.
+	var probe probeInfo
+	for i := 0; i < 3; i++ {
+		s := streamInfo{Type: "subtitle", Codec: "subrip"}
+		s.Tags.Language = "eng"
+		probe.Streams = append(probe.Streams, s)
+	}
+	probe.Streams[0].Disposition.Default = 1
+	probe.Streams[1].Disposition.Forced = 1
+	probe.Streams[2].Disposition.HearingImpaired = 1
+	menu := probe.media(1).Tracks
+	player := parseTracks([]byte(`[
+		{"id":1,"type":"sub","lang":"eng","default":true},
+		{"id":2,"type":"sub","lang":"eng","forced":true},
+		{"id":3,"type":"sub","lang":"eng","hearing-impaired":true}
+	]`), nil)
+	for i := range menu {
+		if got := pickTrack(player, "sub", &menu[i], Preferences{}); got != i+1 {
+			t.Errorf("selected %d (%q), mpv got %d", i+1, menu[i].Name, got)
+		}
+	}
+	if menu[2].Name != "SDH" || player[2].Name != "SDH" {
+		t.Errorf("missing accessibility label in menu %q or player %q", menu[2].Name, player[2].Name)
+	}
+	probe.Streams[2].Tags.Title = "English SDH"
+	if got := probe.media(1).Tracks[2].Name; got != "English SDH" {
+		t.Errorf("duplicated label %q", got)
+	}
+}
+
 func TestPictureAndCueEvidence(t *testing.T) {
 	cover := streamInfo{Type: "video", Width: 200, Height: 300}
 	cover.Disposition.AttachedPic = 1

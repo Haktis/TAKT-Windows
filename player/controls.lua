@@ -94,24 +94,48 @@ local function seek(seconds)
     wake()
 end
 local cachedTracks={}
+local function trackDetail(v)
+    local parts={}
+    local title=text(v.title)
+    local lower=title:lower()
+    if v.forced and not lower:find('forced',1,true) then parts[#parts+1]='Forced' end
+    if v['hearing-impaired'] and not lower:find('sdh',1,true) then parts[#parts+1]='SDH' end
+    if title~='' then parts[#parts+1]=title end
+    if v.default and #parts==0 then parts[#parts+1]='Default' end
+    if v.external then parts[#parts+1]='EXT' end
+    if v.codec and lower~=v.codec:lower() then parts[#parts+1]=v.codec:upper() end
+    if v.type=='audio' and v['demux-channel-count'] then
+        parts[#parts+1]=v['demux-channel-count']..' CH'
+    end
+    return table.concat(parts,' · ')
+end
 local function tracks(kind)
     if cachedTracks[kind] then return cachedTracks[kind] end
     local list={}
-    if kind=='sub' then list[1]={id='no',name='OFF',active=not get('sid')} end
+    local selected=get(kind=='sub' and 'sid' or 'aid')
+    if kind=='sub' then list[1]={id='no',lang='OFF',detail='',active=not selected or selected=='no'} end
     for _,v in ipairs(get('track-list',{})) do
         if v.type==kind then
             local lang=string.upper(v.lang or 'UND')
-            local name=lang..'  '..(v.title and v.title~='' and v.title or string.upper(v.codec or ''))
-            if v.forced then name=name..' · Forced' end
-            list[#list+1]={id=v.id,name=name,active=v.selected}
+            list[#list+1]={id=v.id,lang=lang,detail=trackDetail(v),active=v.id==selected}
         end
+    end
+    -- Stream IDs can be sparse. Only count playable tracks; OFF is stop zero.
+    local offset=kind=='sub' and 1 or 0
+    for i,t in ipairs(list) do
+        t.position=string.format('%02d/%02d',i-offset,#list-offset)
+        t.short=text(t.lang,5)..' '..t.position
+        t.name=t.short..(t.detail~='' and '  '..t.detail or '')
     end
     cachedTracks[kind]=list
     return list
 end
+local function activeTrack(kind)
+    for _,v in ipairs(tracks(kind)) do if v.active then return v end end
+end
 local function trackLabel(kind)
-    for _,v in ipairs(tracks(kind)) do if v.active then return v.name end end
-    return 'OFF'
+    local track=activeTrack(kind)
+    return track and track.name or 'OFF'
 end
 local function cycle(list,value,direction)
     for i,v in ipairs(list) do
@@ -160,7 +184,10 @@ local function build(page)
     else
         row('back',({style='Sub style',picture='Picture',files='Playlist',sub='Subtitles',audio='Audio',compressor='Compressor'})[page],'Back')
         if page=='audio' or page=='sub' then
-            for _,t in ipairs(tracks(page)) do row('track',t.name,nil,t.id,t.active) end
+            for _,t in ipairs(tracks(page)) do
+                row('track',t.lang..'  '..t.detail,nil,t.id,t.active)
+                rows[#rows].position=t.position
+            end
             if page=='sub' then
                 if cfg.canImport then row('import','Import subtitle','+') end
                 row('style','Size, position and timing','›')
@@ -502,7 +529,11 @@ local function sectorValue(row)
     local k=row.key
     if k=='sources' or k=='quit' then return end
     if k=='style' then return format('%+d ms',round(1000*c.subDelay)) end
-    if k=='audio' or k=='sub' then return text(trackLabel(k):match('^%S+') or 'OFF',7):upper() end
+    if k=='audio' or k=='sub' then
+        local t=activeTrack(k)
+        if t then return t.short,t.detail end
+        return 'OFF'
+    end
     return row.value
 end
 local function engraved(m)
@@ -526,11 +557,20 @@ local function engraved(m)
             end
             label(tx,ty,titles[row.key],col,(selected and 22 or 20)*u,5,mono,.98*u,selected and red)
             if selected then
-                local value=sectorValue(row)
+                local value,detail=sectorValue(row)
                 if value then
                     local vx,vy=polar(x,y,108*u,a)
                     if abs(cos(a))<.46 then vx,vy=tx,ty+24*u end
                     label(vx,vy,value,hot,18.5*u,5,mono,.25*u)
+                end
+                if detail and detail~='' then
+                    -- Keep the hub clear. Reveal the track legend only while
+                    -- its sector is in use, on the same cached layer as the type.
+                    local bottom=y+229*u
+                    local legend=text(detail,36)
+                    out[#out+1]=format('{\\an5\\pos(%d,%d)\\shad0\\fs%.2f\\fn%s\\fsp%.2f\\bord%.2f\\blur%.1f\\1c&H%s&\\3c&H%s&}%s',
+                        round(x),round(bottom),21*u,mono,.3*u,7*u,9*u,bg,bg,escape(legend))
+                    label(x,bottom,legend,fg,21*u,5,mono,.3*u,bg)
                 end
             end
         end
@@ -571,6 +611,13 @@ local function engraved(m)
             local from=(m.top-2)/(#items-1)
             local to=from+m.count/(#items-1)
             vector(arc(x,y,217*u,.9+from*1.34,.9+to*1.34,2*u),hot,15)
+        end
+        if m.page=='sub' or m.page=='audio' then
+            local row=items[m.selected]
+            local active=activeTrack(m.page)
+            local pos=(row and row.position) or (active and active.position)
+            if pos then label(x,y+187*u,pos,dim,18*u,5,mono,1) end
+        elseif #items-1>m.count then
             label(x,y+187*u,format('%02d  /  %02d',max(1,(m.selected or m.top)-1),#items-1),dim,17*u,5,mono,1)
         end
     end
@@ -606,10 +653,11 @@ local function listFace(m)
             vector(line(left+2*u,cy-17*u,left+2*u,cy+17*u,3*u),hot)
         end
         local value=row.value
+        if row.position then value=row.position end
         if row.key=='syncAudio' or row.key=='align' then value='[−]  [+]' end
-        local mark=row.active and '[x]' or focus and '[>]' or string.format('%02d',i-(main and 0 or 1))
+        local mark=row.active and '[x]' or focus and '[>]' or (row.position and '' or string.format('%02d',i-(main and 0 or 1)))
         label(left+17*u,cy,mark,(focus or row.active) and hot or dim,16*u,4,terminal)
-        label(left+65*u,cy,text(row.label,value and 18 or 34),focus and hot or fg,19*u,4,terminal)
+        label(left+65*u,cy,text(row.label,row.position and 27 or value and 18 or 34),focus and hot or fg,19*u,4,terminal)
         if value then label(right-18*u,cy,text(value,18),focus and fg or hot,17*u,6,terminal) end
     end
     if #m.rows-1>m.count then

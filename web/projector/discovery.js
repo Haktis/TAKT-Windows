@@ -179,8 +179,14 @@ function updateSelection() {
   if (rack.on && rack.section && r) {
     const t = r.tracks;
     if (t)
-      for (const i of [1, 2])
-        nav[i].setAttribute('aria-label', sections[i] + ' ' + t[i][r.values[i]][0]);
+      for (const i of [1, 2]) {
+        const [lang, label, codec, channels] = t[i][r.values[i]];
+        nav[i].setAttribute('aria-label', sections[i] + ' ' + lang);
+        nav[i].setAttribute(
+          'aria-description',
+          [trackPosition(r, i), label, codec, channels].filter(Boolean).join(', ')
+        );
+      }
   }
   if (rack.on && !rack.section && r) {
     project.setAttribute('aria-label', 'Select tracks for ' + r.source.name);

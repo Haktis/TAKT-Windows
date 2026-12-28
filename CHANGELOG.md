@@ -1,5 +1,12 @@
 # TAKT for Windows
 
+## 0.1.0 Beta 4
+
+- Minimal shows a faint notch for each choice and a current / total reading on the settings dial. Popular shows the rank of the selected film.
+- The audio and subtitle dials show your position and the number of tracks. With three subtitle tracks, OFF reads 00 / 03. Newly discovered subtitles keep your OFF selection.
+- Scroll over Audio or Subs in the player to see the language, track number, title and available details such as Forced or SDH. The play button stays clear.
+- Fixed a mismatch that could start the first English subtitle track after you selected a different English SDH track.
+
 ## 0.1.0 Beta 3
 
 - Choose Minimal, Ballistic or Classic the first time you open TAKT after installing or updating. Your profile remembers the choice and keeps your history, colours, scale and curvature.

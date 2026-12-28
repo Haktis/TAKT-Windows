@@ -97,6 +97,11 @@ const readValue = (k) =>
         ? 1
         : option[k];
 const choiceCount = (k) => setDefs[k].length - 1;
+function settingPosition(k) {
+  const n = choiceCount(k);
+  if (n < 2 || adjust.custom[k] || adjust.edit?.key === k) return '';
+  return choicePosition(readValue(k) + 1, n);
+}
 function settingName(k) {
   if (adjust.edit?.key === k) return adjust.edit.value + '▏';
   return adjust.custom[k] || setDefs[k][1 + readValue(k)];
@@ -612,6 +617,7 @@ function setupButtons() {
   const k = selectedKey(),
     name = setDefs[k][0];
   project.setAttribute('aria-label', name + ' ' + settingName(k));
+  project.setAttribute('aria-description', settingPosition(k));
   Object.assign(project.style, {
     left: '50%',
     top: screenY(L.cy),

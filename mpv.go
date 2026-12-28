@@ -168,11 +168,12 @@ type mpTrack struct {
 	Lang, Title, Codec                  string
 	Channels                            int    `json:"demux-channel-count"`
 	ExternalFilename                    string `json:"external-filename"`
+	HearingImpaired                     bool   `json:"hearing-impaired"`
 	External, Selected, Default, Forced bool
 }
 
 func (m mpTrack) track(extra map[string]Track) Track {
-	t := Track{ID: m.ID, Kind: m.Type, Name: m.Title, Lang: m.Lang, Codec: m.Codec, Origin: "embedded",
+	t := Track{ID: m.ID, Kind: m.Type, Name: streamName(m.Type, m.Title, m.HearingImpaired), Lang: m.Lang, Codec: m.Codec, Origin: "embedded",
 		Default: m.Default, Forced: m.Forced, Channels: m.Channels, Selected: m.Selected}
 	if m.External {
 		if v, ok := extra[m.ExternalFilename]; ok {

@@ -21,12 +21,23 @@ function selectedFileLabel() {
 }
 function choiceFor(track) {
   const code = codeOf(track.lang).slice(0, 3).padEnd(3, '-');
-  const label =
-    track.name || (track.forced ? 'FORCED' : track.default ? 'DEFAULT' : '#' + track.id);
+  const name = (track.name || '').trim();
+  const label = [
+    track.forced && !/\bforced\b/i.test(name) ? 'FORCED' : '',
+    name || (track.default && !track.forced ? 'DEFAULT' : '')
+  ]
+    .filter(Boolean)
+    .join(' · ');
   const channels =
     { 1: 'MONO', 2: '2.0', 6: '5.1', 8: '7.1' }[track.channels] ||
     (track.channels ? track.channels + ' CH' : '');
-  return [code, label.slice(0, 32), upper(track.codec), channels, track];
+  return [code, label, track.codec ? upper(track.codec) : '', channels, track];
+}
+function trackPosition(r, i) {
+  const list = r.tracks[i];
+  // The pending audio placeholder and the subtitle OFF stop aren't streams.
+  if (i === 1) return list[0][4] ? choicePosition(r.values[i] + 1, list.length) : '';
+  return list.length === 1 && session.checking ? '' : choicePosition(r.values[i], list.length - 1);
 }
 function attachWheels() {
   const file = currentFile();
@@ -75,7 +86,10 @@ function attachWheels() {
     const a = prefer >= 0 ? prefer : audio.findIndex((t) => match(t) && t[4].default);
     const b = r.tracks[2].findIndex((t) => t[0] === preference(1));
     r.values = [0, Math.max(0, a >= 0 ? a : audio.findIndex(match)), Math.max(0, b)];
-    if (!same) r.delay = [0, 0, 0];
+    if (!same) {
+      r.delay = [0, 0, 0];
+      r.choseOff = false;
+    } else if (r.choseOff) r.values[2] = 0;
     if (previous)
       for (const i of [1, 2]) {
         const old = previous[i];

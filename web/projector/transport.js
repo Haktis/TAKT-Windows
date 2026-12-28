@@ -376,8 +376,11 @@ function changeRow(i, n) {
     d.pos += n - prev - step;
   }
   if (n === prev) return;
-  if (i) rowSelected().values[i] = n;
-  else {
+  if (i) {
+    const r = rowSelected();
+    r.values[i] = n;
+    if (i === 2) r.choseOff = n === 0;
+  } else {
     rack.index = n;
     rack.items.pick = rack.items.rows[n];
     rack.items.pinned = true;

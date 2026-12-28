@@ -65,6 +65,24 @@ function lensRule(a, lo, hi) {
 function lensGuide(a, lo, hi, c, w, glow = 0) {
   stroke(() => lensRule(a, lo, hi), c, w, glow);
 }
+// One cut per stop. On unusually long lists keep only the ends and the
+// moving contact so the marks never merge into a solid ring.
+function choiceMarks(count, position, radius, start, end) {
+  if (count < 2) return;
+  const pitch = (end - start) / (count - 1);
+  const step = count > 36 || pitch * radius < 6 ? count - 1 : 1;
+  stroke(
+    () => {
+      for (let i = 0; i < count; i += step) lensRule(start + i * pitch, radius, radius + 6);
+    },
+    opacity(palette.peach, 0.48),
+    1.55
+  );
+  const a = start + cut(position, 0, count - 1) * pitch;
+  lensGuide(a, radius - 2, radius + 9, palette.hot, 2.8, 4);
+  lensGuide(a, radius, radius + 7, palette.bone, 1.45);
+}
+const choicePosition = (current, total) => z2(current) + ' / ' + z2(total);
 function displayType(str, x, y, height, width, color = '#f1f3f4') {
   pen.save();
   pen.translate(x, y);

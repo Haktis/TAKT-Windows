@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import nativeStocks from '../projector/stocks.json' with { type: 'json' };
 
 test.use({ viewport: { width: 1440, height: 900 } });
 const screen = (p: Page) => p.locator('#screen');
@@ -332,6 +333,8 @@ test('seed order, ceiling, multi-check drag, empty filters and playable tracks',
   await expect(screen(page)).toHaveAttribute('data-sources', '330');
   await page.locator('#project').click();
   await expect(screen(page)).toHaveAttribute('data-layer', 'TRACKS');
+  await expect(nav(page, 'AUDIO ENG')).toHaveAccessibleDescription('01 / 01, AAC, 2.0');
+  await expect(nav(page, 'SUBTITLES OFF')).toHaveAccessibleDescription('00 / 01');
   await page.getByRole('button', { name: 'Return to sources' }).click();
   await expect(screen(page)).toHaveAttribute('data-layer', 'SOURCES');
   await expect(screen(page)).toHaveAttribute('data-session', 'idle');
@@ -339,6 +342,7 @@ test('seed order, ceiling, multi-check drag, empty filters and playable tracks',
   await page.locator('#project').click();
   await expect(screen(page)).toHaveAttribute('data-layer', 'TRACKS');
   await page.mouse.click(996, 467);
+  await expect(nav(page, 'SUBTITLES RUS')).toHaveAccessibleDescription('01 / 01, ASS');
   await page.mouse.click(398, 740);
   const playing = page.waitForRequest('**/api/action');
   await page.locator('#project').click();
@@ -349,6 +353,86 @@ test('seed order, ceiling, multi-check drag, empty filters and playable tracks',
     sub: { id: 2 },
     subOff: false,
     audioDelay: 0.16
+  });
+  expect(errors).toEqual([]);
+});
+test('Minimal counts real streams and distinguishes same-language tracks through wrap', async ({
+  page
+}) => {
+  const errors = watchErrors(page);
+  const initial = await (await page.request.get('/api/preferences')).json();
+  await page.route('**/api/preferences*', (route) =>
+    route.fulfill({
+      json: {
+        ...initial,
+        uiMode: 'minimal',
+        audio: '',
+        sub: ''
+      }
+    })
+  );
+  await history(page);
+  const releases = [
+    { id: 'one', name: 'Signal', quality: '1080p', live: true, seeds: 3, size: 2e9 }
+  ];
+  await page.route('**/api/sources', (route) =>
+    route.fulfill({ body: JSON.stringify({ done: 1, total: 1, releases }) + '\n' })
+  );
+  await page.route('**/api/peers', (route) => route.fulfill({ json: [] }));
+  const session = {
+    id: 'b',
+    revision: 50,
+    state: 'awaiting selection',
+    title: first,
+    selected: 1,
+    files: [{ id: 1, path: 'Signal.mkv', length: 2e9 }],
+    probe: {
+      fileId: 1,
+      tracks: [
+        { id: 1, kind: 'audio', lang: 'eng', name: 'Stereo', codec: 'aac', channels: 2 },
+        { id: 4, kind: 'audio', lang: 'eng', name: 'Commentary', codec: 'aac', channels: 2 },
+        { id: 2, kind: 'sub', lang: 'eng', name: 'Full', codec: 'ass' },
+        { id: 8, kind: 'sub', lang: 'eng', name: 'Signs', forced: true, codec: 'ass' },
+        { id: 13, kind: 'sub', lang: 'eng', name: 'SDH', codec: 'ass' }
+      ]
+    }
+  };
+  await page.route('**/api/open', (route) => route.fulfill({ json: session }));
+  await page.route('**/api/action', (route) =>
+    route.fulfill({ json: { revision: 51, state: 'playing', active: true } })
+  );
+  await start(page);
+  await expect(screen(page)).toHaveAttribute('data-ui-mode', 'minimal');
+  await page.locator('#project').click();
+  await expect(screen(page)).toHaveAttribute('data-sources', '1');
+  await page.locator('#project').click();
+  const off = nav(page, 'SUBTITLES OFF'),
+    sub = nav(page, 'SUBTITLES ENG');
+  await expect(off).toHaveAccessibleDescription('00 / 03');
+  await page.keyboard.press('ArrowDown');
+  await expect(nav(page, 'AUDIO ENG')).toHaveAccessibleDescription('02 / 02, Commentary, AAC, 2.0');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowUp');
+  await expect(off).toHaveAccessibleDescription('00 / 03');
+  for (const reading of [
+    '01 / 03, Full, ASS',
+    '02 / 03, FORCED · Signs, ASS',
+    '03 / 03, SDH, ASS'
+  ]) {
+    await page.keyboard.press('ArrowDown');
+    await expect(sub).toHaveAccessibleDescription(reading);
+  }
+  await page.keyboard.press('ArrowDown');
+  await expect(off).toHaveAccessibleDescription('00 / 03');
+  await page.mouse.click(996, 467);
+  await page.mouse.click(996, 467);
+  const playing = page.waitForRequest('**/api/action');
+  await page.locator('#project').click();
+  expect((await playing).postDataJSON()).toMatchObject({
+    op: 'play',
+    audio: { id: 4 },
+    sub: { id: 8, forced: true },
+    subOff: false
   });
   expect(errors).toEqual([]);
 });
@@ -596,7 +680,7 @@ test('desktop inks keep the selected paper and the source sweep follows indexer 
   await history(page);
   const initial = await (await page.request.get('/api/preferences')).json();
   await page.route('**/api/preferences*', (route) =>
-    route.fulfill({ json: { ...initial, phosphor: 'desktop/fixture' } })
+    route.fulfill({ json: { ...initial, uiMode: 'minimal', phosphor: 'desktop/fixture' } })
   );
   const stock = {
     Name: 'Fixture',
@@ -632,6 +716,15 @@ test('desktop inks keep the selected paper and the source sweep follows indexer 
   await expect(screen(page)).toHaveAttribute('data-indexers', '6/8');
   await page.locator('nav button').first().click();
   await expect(screen(page)).not.toHaveAttribute('data-indexers');
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  const project = page.locator('#project');
+  const total = Object.keys(nativeStocks).length + 1;
+  await expect(project).toHaveAccessibleDescription(total + ' / ' + total);
+  await page.keyboard.press('ArrowRight');
+  await expect(project).toHaveAccessibleName('PHOSPHOR ORIGINAL');
+  await expect(project).toHaveAccessibleDescription('01 / ' + total);
+  await page.keyboard.press('Escape');
+  await expect(project).not.toHaveAttribute('aria-description');
 });
 
 test('portable setup validates a proxy and reopens from Network without exposing credentials', async ({

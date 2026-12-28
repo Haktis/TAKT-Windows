@@ -271,7 +271,7 @@ function punchMarks(row, cy) {
     if (edge < 0.005) continue;
     const saved = popular.saved.includes(id);
     const near = 1 - smooth(0.14, 0.81, abs(off));
-    if (!g.minimal && focus > 0.1 && abs(a) < 1) {
+    if ((!g.minimal || abs(off) < 0.5) && focus > 0.1 && abs(a) < 1) {
       // The rank leaves the scale and slips between two perforations as its
       // frame seats. The same number follows the frame back on the way out.
       const seat = 1 - smooth(68, 164, abs(off) * step);

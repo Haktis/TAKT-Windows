@@ -311,6 +311,8 @@ function bearer(x, y, width, height, amt, tint, lum) {
 }
 function setButtons() {
   layoutUtility();
+  project.removeAttribute('aria-description');
+  for (const b of nav) b.removeAttribute('aria-description');
   if (adjust.on) {
     setupButtons();
     return;

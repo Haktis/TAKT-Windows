@@ -18,8 +18,8 @@
 ## Watch
 
 1. Type a title or press **/** to search. Press **Enter** to select a result. Use **↑ / ↓** to switch lists in Popular.
-2. Open a source and select the file, audio and subtitles. Press **Enter** to play. Use media you have permission to access.
-3. Right-click for the player controls, or press **Tab** to centre them. Scroll over a control to adjust it. Press **Escape** to step back. Choose **EXIT** or press **Q** to leave playback.
+2. Open a source and select the file, audio and subtitles. Read **02 / 03** as the second of three tracks. **00 / 03** means subtitles are off. Press **Enter** to play. Use media you have permission to access.
+3. Right-click for the player controls, or press **Tab** to centre them. Scroll over **Audio** or **Subs** to change tracks and see the track name and number. Press **Escape** to step back. Choose **EXIT** or press **Q** to leave playback.
 
 ## Adjust the interface
 

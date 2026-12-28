@@ -45,6 +45,15 @@ func fraction(s, sep string) float64 {
 	}
 	return 0
 }
+
+// The initial probe and the player use the name as part of track identity.
+func streamName(kind, title string, hearingImpaired bool) string {
+	if kind == "sub" && hearingImpaired && !strings.Contains(strings.ToUpper(title), "SDH") {
+		title = "SDH " + title
+	}
+	return clean(title, 200)
+}
+
 func (p probeInfo) media(id int) *Media {
 	m := &Media{FileID: id, Duration: number(p.Format.Duration)}
 	counts := map[string]int{}
@@ -66,11 +75,9 @@ func (p probeInfo) media(id int) *Media {
 			continue
 		}
 		counts[s.Type]++
-		if s.Type == "sub" && s.Disposition.HearingImpaired == 1 {
-			s.Tags.Title = "SDH " + s.Tags.Title
-		}
+		name := streamName(s.Type, s.Tags.Title, s.Disposition.HearingImpaired == 1)
 		m.Tracks = append(m.Tracks, Track{ID: counts[s.Type], Kind: s.Type, Origin: "embedded", Codec: s.Codec, Channels: s.Channels,
-			Name: clean(s.Tags.Title, 200), Lang: s.Tags.Language, Default: s.Disposition.Default == 1, Forced: s.Disposition.Forced == 1})
+			Name: name, Lang: s.Tags.Language, Default: s.Disposition.Default == 1, Forced: s.Disposition.Forced == 1})
 	}
 	return m
 }
@@ -80,7 +87,7 @@ func (e Engine) inspect(ctx context.Context, hash string, id int) *Media {
 	ext := make(chan []Track, 1)
 	go func() { ext <- e.external(ctx, hash, id) }()
 	data, err := child(ctx, mediaTool("ffprobe"), "-v", "error", "-protocol_whitelist", "http,tcp", "-analyzeduration", "5000000", "-probesize", "12000000",
-		"-print_format", "json", "-show_entries", "format=duration:stream=codec_name,codec_type,width,height,channels,avg_frame_rate,display_aspect_ratio:stream_tags=title,language:stream_disposition=default,forced,attached_pic", e.playURL(hash, id)).Output()
+		"-print_format", "json", "-show_entries", "format=duration:stream=codec_name,codec_type,width,height,channels,avg_frame_rate,display_aspect_ratio:stream_tags=title,language:stream_disposition=default,forced,attached_pic,hearing_impaired", e.playURL(hash, id)).Output()
 	var summary probeInfo
 	var m *Media
 	if err != nil || json.Unmarshal(data, &summary) != nil || len(summary.Streams) == 0 {
